@@ -39,7 +39,7 @@ int main(int argc, char *argv[]) {
         if(x[j]==0)
             y[j]=1;
         else
-            y[j]= sin(x[j]/x[j]);
+            y[j]= sin(x[j])/x[j];
 
         fprintf(file, "%f\t%f\n", x[j], y[j]);
     }

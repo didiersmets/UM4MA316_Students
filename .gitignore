@@ -5,3 +5,5 @@
 *.exe
 .vscode/
 .gitignore
+*:Zone.Identifier
+.DS_Store
