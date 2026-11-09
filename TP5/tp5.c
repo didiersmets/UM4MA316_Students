@@ -216,7 +216,37 @@ int *boundary_vertices(const struct Mesh2D *m, const struct EdgeTable *et)
 int vertex_neighbours(int v, const struct EdgeTable *et, const struct Mesh2D *m, int *nbrs)
 {
   /* TODO */
-  return 0;
+  int numNeighbours = 0;
+
+  for(int e = et->head[v]; e != -1; e = et->next[e]){
+    int i = e / 3;
+    int j = e % 3;
+
+    int b = m->tri[i].v[(j+1)%3];
+    int c = m->tri[i].v[(j+2)%3];
+    
+    int found = 0;
+    for(int i=0; i < numNeighbours; i++){
+      if(nbrs[i] == b){
+        found = 1;
+        break;
+      }
+    }
+    if(!found)
+      nbrs[numNeighbours++] = b;
+    
+    found = 0;
+    for(int i=0; i < numNeighbours; i++){
+      if(nbrs[i] == c){
+        found = 1;
+        break;
+      }
+    }
+    if(!found)
+      nbrs[numNeighbours++] = c; 
+  }
+  
+  return numNeighbours;
 }
 
 /* ======================================================================================
@@ -378,6 +408,9 @@ int main(void)
 
 
   /* Exercise 2 */
+  struct EdgeTable et = build_edge_table(&m);
+  int *on_bdry = boundary_vertices(&m, &et);
+  print_neighbours(&m, &et, on_bdry);
   
 
   /* Exercise 3 */
