@@ -192,7 +192,20 @@ int plate_mesh2D(struct Mesh2D *m, int nx, int ny)
 int *boundary_vertices(const struct Mesh2D *m, const struct EdgeTable *et)
 {
   /* TODO */
-  return NULL;
+  int *on_bdry = calloc(m->nv, sizeof(int));
+  if(on_bdry == NULL)
+    return NULL;
+  for (int i=0; i < m -> nt; i++){
+    for(int j=0; j < 3; j++){
+      int a = m -> tri[i].v[j];
+      int b = m -> tri[i].v[(j+1)%3]; 
+      if(edge_table_find(b, a, et, m) == -1){
+        on_bdry[b] = 1;
+        on_bdry[a] = 1;
+      }
+    }
+  }
+  return on_bdry;
 }
 
 /* Writes the neighbours of v into nbrs, each one once, and returns their number (the degree
@@ -361,8 +374,11 @@ int main(void)
   struct Mesh2D m;
   plate_mesh2D(&m, 4, 2);
   print_mesh(&m);
+  mesh2D_to_gnuplot(&m, "mesh.dat");
+
 
   /* Exercise 2 */
+  
 
   /* Exercise 3 */
 
