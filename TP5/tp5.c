@@ -164,8 +164,8 @@ int plate_mesh2D(struct Mesh2D *m, int nx, int ny)
 
   int t = 0;
 
-  for(int i=0; i < nx; i++){
-    for(int j=0; j < ny; j++){
+  for(int j=0; j < ny; j++){
+    for(int i=0; i < nx; i++){
       int v00 = j * (nx + 1) + i;
       int v10 = v00 + 1;
       int v01 = v00 + nx + 1;
@@ -180,7 +180,7 @@ int plate_mesh2D(struct Mesh2D *m, int nx, int ny)
       }
     }
   }
-  return -1;
+  return 0;
 }
 
 /* ======================================================================================
