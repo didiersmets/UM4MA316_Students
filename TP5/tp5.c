@@ -300,7 +300,18 @@ void csr_print(const struct CSRMatrix *A)
 int number_unknowns(const int *on_bdry, int nv, int *num)
 {
   /* TODO */
-  return 0;
+
+  int n = 0;
+
+  for(int v=0; v < nv; v++){
+    
+    if(on_bdry[v] == 1)
+      num[v] = -1;
+    else
+      num[v] = n++;
+
+  }
+  return n;
 }
 
 /* Number of nonzero entries of A: for each interior vertex, 1 (diagonal) plus the number
@@ -308,7 +319,23 @@ int number_unknowns(const int *on_bdry, int nv, int *num)
 int count_nonzeros(const struct Mesh2D *m, const struct EdgeTable *et, const int *num)
 {
   /* TODO */
-  return 0;
+
+  int nnz = 0;
+  int nbrs[MAX_NBRS];
+
+  for (int v = 0; v < m -> nv; v++){
+    
+    if(num[v] != -1){
+      int neighbours = vertex_neighbours(v, et, m, nbrs);
+      int count = 0;
+      for(int i=0; i < neighbours; i++)
+        if(num[nbrs[i]] != -1)
+          count++;
+      nnz += 1 + count;
+    }
+  }
+
+  return nnz;
 }
 
 /* Builds A (with csr_initialize) and fills b (allocated by the caller, size N).
