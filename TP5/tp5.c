@@ -353,7 +353,40 @@ int assemble_plate(const struct Mesh2D *m, const struct EdgeTable *et, const int
    *          write the diagonal entry, then the entries of the interior neighbours,
    *          set b[i] = 0 and add g(w) for each boundary neighbour w,
    *          and set A->row_ptr[i+1] = pos at the end of the row.                       */
-  return -1;
+
+  if(csr_initialize(A, N, count_nonzeros(m, et, num)) == -1)
+    return -1;
+
+  A -> row_ptr[0] = 0;
+  int pos = 0;
+  int nbrs[MAX_NBRS];
+
+  for(int v=0; v < m -> nv; v++){
+    if(num[v] == -1)
+      continue;
+
+    int i = num[v];
+    int d = vertex_neighbours(v, et, m, nbrs);
+
+    A -> val[pos] = d;
+    A -> col_ind[pos] = i;
+    pos++;
+
+    b[i] = 0;
+    for(int k=0; k < d; k++){
+      int w = nbrs[k];
+      if(num[w] != -1){
+        A -> val[pos] = -1;
+        A -> col_ind[pos] = num[w];
+        pos++;
+      }else
+        b[i] += g(m -> vert[w].x, m -> vert[w].y);
+    }
+
+    A -> row_ptr[i + 1] = pos;
+  }
+
+  return 0;
 }
 
 /* ======================================================================================
