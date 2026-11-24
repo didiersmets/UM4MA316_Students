@@ -144,7 +144,7 @@ void lu_solve(const struct DenseMatrix *T, double *b)
       v[j]=v[j]-T->a[j*T->n+k]*v[k];
     }
   }
-  for(int p=T->n-1;p>0;p--){
+  for(int p=T->n-1;p>=0;p--){
     u[p]=v[p];
     for(int k=p+1;k<T->n;k++){
       u[p]=u[p]-T->a[p*T->n+k]*u[k];
@@ -215,7 +215,7 @@ int main(void)
   dense_print(&T);
 
   /* Exercise 2 */
-  //double x[3] = {7, 8, 7};
+  // double x[3] = {7, 8, 7};
   // lu_solve(&T, x);
   // print_vector("x", x, 3);
   dense_dispose(&T);
