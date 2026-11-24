@@ -6,5 +6,6 @@
 .vscode/
 .gitignore
 TP5/tp5
+TP6/tp6
 *:Zone.Identifier
 .DS_Store
