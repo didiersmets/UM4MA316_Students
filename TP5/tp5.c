@@ -147,6 +147,40 @@ int plate_mesh2D(struct Mesh2D *m, int nx, int ny)
    *       2) loop over (i,j) to fill m->vert. Careful with integer division: i / nx * L
    *          gives 0 for i < nx, write i * L / nx instead;
    *       3) loop over the cells to fill m->tri.                                        */
+    initialize_mesh2D(m, (nx + 1) * (ny + 1), 2 * nx * ny);
+    size_t t = 0;
+    for (size_t i = 0 ; i < nx + 1 ; i++) {
+	for (size_t j = 0 ; j < ny + 1 ; j++) {
+	    m->vert[j * (nx + 1) + i].x = i * L / nx;
+	    m->vert[j * (nx + 1) + i].y = j * H / ny;
+	    if (i + j % 2 == 0) {
+		m->tri[t].v[0] = j * (nx + 1) + i;  
+		m->tri[t].v[1] = j * (nx + 1) + i + 1;
+		m->tri[t].v[2] = j * (nx + 1) + i + nx + 1;
+
+		t++;
+
+		m->tri[t].v[0] = j * (nx + 1) + i;  
+		m->tri[t].v[1] = j * (nx + 1) + i + nx + 1;
+		m->tri[t].v[2] = j * (nx + 1) + i + 1;
+		t++;
+	    }
+	    else {
+		m->tri[t].v[0] = j * (nx + 1) + i;  
+		m->tri[t].v[1] = j * (nx + 1) + i + 1;
+		m->tri[t].v[2] = j * (nx + 1) + i + nx + 1;
+
+		t++;
+
+		m->tri[t].v[0] = j * (nx + 1) + i;  
+		m->tri[t].v[1] = j * (nx + 1) + i + nx + 1;
+		m->tri[t].v[2] = j * (nx + 1) + i + 1;
+		t++;
+	    }
+	}
+	return 0;
+    }
+
   return -1;
 }
 
@@ -325,7 +359,9 @@ void print_vector(const char *name, const double *x, int n)
 int main(void)
 {
   /* Exercise 1 */
-
+    struct Mesh2D m;
+    plate_mesh2D(&m, 4, 2);
+    print_mesh(&m);
   /* Exercise 2 */
 
   /* Exercise 3 */
