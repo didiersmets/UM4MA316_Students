@@ -115,7 +115,33 @@ int lu_decompose(struct DenseMatrix *T)
    *       for each column j > p:
    *         T(i,j) = T(i,j) - T(i,p) * T(p,j)
    * Then check the last pivot T(n-1,n-1) in the same way, and return 0.                */
-  return -1;
+
+  int n = T->n;
+  double *a = T->a;
+
+  for(int p=0; p<n-1; p++) {
+
+    double pivot = a[p*n+p];
+    if (pivot == 0.) {
+      return -1;
+    }
+
+    for(int i=p+1; i<n; i++) {
+
+      a[i*n+p] /= pivot;
+
+      for(int j=p+1; j<n; j++) {
+
+        a[i*n+j] -= a[i*n+p] * a[p*n+j];
+      }
+    }
+  }
+
+  if (a[(n-1)*n+(n-1)] == 0.) {
+    return -1;
+  }
+
+  return 0;
 }
 
 /* Solves A x = b, where T contains the LU factorisation of A (Algorithm 2.3).
@@ -124,6 +150,25 @@ void lu_solve(const struct DenseMatrix *T, double *x)
 {
   /* TODO: 1) forward substitution with L (ones on the diagonal),
    *       2) backward substitution with U.                                              */
+
+  int n = T->n;
+  const double *a = T->a;
+
+  for (int i=0; i<n; i++) {
+      for (int j=0; j<i; j++) {
+
+          x[i] -= a[i*n+j] * x[j];
+      }
+  }
+
+  for (int i=n-1; i>=0; i--) {
+      for (int j=i+1; j<n; j++) {
+
+          x[i] -= a[i*n+j] * x[j];
+      }
+
+      x[i] /= a[i*n+i];
+  }
 }
 
 /* ======================================================================================
@@ -138,7 +183,54 @@ int lu_pivot(struct DenseMatrix *T, int *perm)
   /* TODO: start with perm[i] = i. For each p: find the row q >= p with the largest
    * |T(q,p)|; if it is < TOL, return -1; swap rows p and q of T (all columns) and
    * perm[p], perm[q]; then eliminate below the pivot as in lu_decompose.               */
-  return -1;
+
+  int n = T->n;
+  double *a = T->a;
+
+  for (int i=0; i<n; i++) {
+      perm[i] = i;
+  }
+
+  for (int p=0; p<n; p++) {
+
+      int q = p;
+
+      for (int i=p+1; i<n; i++) {
+          if (absval(a[i*n+p]) > absval(a[q*n+p])) {
+              q = i;
+          }
+      }
+
+      if (absval(a[q*n+p]) < TOL) {
+          return -1;
+      }
+
+      if (p != q) {
+
+          for (int j=0; j<n; j++) {
+              double tmp = a[p*n+j];
+              a[p*n+j] = a[q*n+j];
+              a[q*n+j] = tmp;
+          }
+
+          int tmp = perm[p];
+          perm[p] = perm[q];
+          perm[q] = tmp;
+      }
+
+      double pivot = a[p*n+p];
+
+      for (int i=p+1; i<n; i++) {
+
+          a[i*n+p] /= pivot;
+
+          for (int j=p+1; j<n; j++) {
+              a[i*n+j] -= a[i*n+p] * a[p*n+j];
+          }
+      }
+  }
+
+  return 0;
 }
 
 /* Solves A x = b, where T and perm contain the PLU factorisation of A. On input, x contains
@@ -147,6 +239,21 @@ void lu_pivot_solve(const struct DenseMatrix *T, const int *perm, double *x)
 {
   /* TODO: 1) compute P b in an auxiliary array (malloc), entry i being b[perm[i]],
    *       2) copy it into x and free the auxiliary array, 3) call lu_solve.             */
+
+  int n = T->n;
+  double *tmp = malloc(n * sizeof(double));
+
+  for (int i=0; i<n; i++) {
+      tmp[i] = x[perm[i]];
+  }
+
+  for (int i=0; i<n; i++) {
+      x[i] = tmp[i];
+  }
+
+  free(tmp);
+
+  lu_solve(T, x);
 }
 
 /* ======================================================================================
@@ -157,7 +264,15 @@ void lu_pivot_solve(const struct DenseMatrix *T, const int *perm, double *x)
 int count_nonzeros(const struct DenseMatrix *T)
 {
   /* TODO */
-  return 0;
+  int cnz = 0;
+  int n = T->n;
+
+  for(int i=0; i<n*n; i++) {
+    if (absval(T->a[i]) > TOL) {
+      cnz++;
+    }
+  }
+  return cnz;
 }
 
 /* Arrow matrix (A already allocated, all entries 0): n on the diagonal and 1 in the
@@ -166,6 +281,16 @@ int count_nonzeros(const struct DenseMatrix *T)
 void arrow_matrix(struct DenseMatrix *A, int first)
 {
   /* TODO */
+  int n = A->n;
+  int p = first ? 0 : n-1;
+
+  for (int i=0; i<n; i++) {
+    A->a[p*n+i] = 1.0;
+    A->a[i*n+p] = 1.0;
+    A->a[i*n+i] = n;
+  }
+
+  A->a[p*n+p] = n;
 }
 
 /* ======================================================================================
@@ -175,16 +300,94 @@ void arrow_matrix(struct DenseMatrix *A, int first)
 int main(void)
 {
   /* Exercise 1 */
+  double v[9] = {4, 2, 1, 2, 4, 2, 1, 2, 4};
+  struct DenseMatrix A, T;
+  dense_initialize(&A, 3);
+  dense_set(&A, v);
+  dense_copy(&T, &A);
+  int ret = lu_decompose(&T);
+  printf(" lu_decompose returns %d, T =\n", ret);
+  dense_print(&T);
 
   /* Exercise 2 */
+  double x[3] = {7, 8, 7};
+  lu_solve(&T, x);
+  print_vector("x", x, 3);
+  dense_dispose(&A);
+  dense_dispose(&T);
+
+  dense_initialize(&A, 100);
+  random_dd_matrix(&A);
+  dense_copy(&T, &A);
+  double b[100];
+  double x_2[100];
+  for(int i=0; i<100; i++) {
+    b[i] = 1;
+    x_2[i] = b[i];
+  }
+  if (lu_decompose(&T) == 0) {
+        lu_solve(&T, x_2);
+        printf("residual = %.15e\n", residual(&A, x_2, b));
+    }
+    dense_dispose(&A);
+    dense_dispose(&T);
 
   /* Exercise 3 */
+  printf(" %6s %14s %14s\n", "n", "factorise (s)", "solve (s)");
+  for (int n = 100; n <= 1600; n *= 2) {
+    struct DenseMatrix B;
+    dense_initialize(&B, n); random_dd_matrix(&B);
+    double *y = malloc(n * sizeof(double));
+    double t0 = seconds();
+    lu_decompose(&B);
+    double t1 = seconds();
+    for (int r = 0; r < 100; ++r) { 
+      /* 100 solves: one is too fast to measure */
+      for (int i = 0; i < n; ++i) y[i] = 1.0;
+      lu_solve(&B, y);
+    }
+    double t2 = seconds();
+    printf(" %6d %14.4f %14.6f\n", n, t1 - t0, (t2 - t1) / 100);
+    free(y); dense_dispose(&B);
+  }
 
   /* Exercise 4 */
+  double v1[4] = {0, 1, 1, 0};
+  dense_initialize(&T, 2); dense_set(&T, v1);
+  ret = lu_decompose(&T);
+  printf(" [0 1; 1 0]: lu_decompose returns %d\n", ret);
+  dense_dispose(&T);
+  double eps = 1e-20, v2[4] = {eps, 1, 1, 1}, x2[2] = {1, 2};
+  dense_initialize(&T, 2); dense_set(&T, v2);
+  lu_decompose(&T); lu_solve(&T, x2);
+  print_vector("[eps 1; 1 1], without pivoting: x", x2, 2);
+  dense_dispose(&T);
 
   /* Exercise 5 */
+  double v3[9] = {1, 2, 3, 2, 4, 5, 3, 5, 6};
+  int perm[3];
+  dense_initialize(&A, 3); dense_set(&A, v3); dense_copy(&T, &A);
+  ret = lu_decompose(&T);
+  printf(" without pivoting: lu_decompose returns %d\n", ret);
+  dense_dispose(&T); dense_copy(&T, &A);
+  ret = lu_pivot(&T, perm);
+  printf(" with pivoting: lu_pivot returns %d, perm = %d %d %d, T =\n", ret,
+  perm[0], perm[1], perm[2]);
+  dense_print(&T);
+  double x3[3] = {6, 11, 14};
+  lu_pivot_solve(&T, perm, x3);
+  print_vector("x", x3, 3);
 
   /* Exercise 6 */
+  for (int first = 1; first >= 0; --first) {
+    dense_initialize(&A, 8); 
+    arrow_matrix(&A, first); 
+    dense_print(&A);
+    int before = count_nonzeros(&A);
+    lu_decompose(&A);
+    printf(" first = %d: %d nonzeros in A, %d in T\n", first, before, count_nonzeros(&A));
+    dense_dispose(&A);
+  }
 
   return 0;
 }
