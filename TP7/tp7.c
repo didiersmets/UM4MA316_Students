@@ -289,14 +289,55 @@ int sor(const struct Tridiag *A, const double *b, double *x, double omega, doubl
 
 /* Exercise 4. Conjugate gradient (Algorithm 4.3), starting from x given on input. Stops when
  * ||r|| <= tol ||b||, or after maxit iterations. Returns the number of iterations. */
-int cg(const struct Tridiag *A, const double *b, double *x, double tol, int maxit)
-{
+
   /* TODO: allocate r, p, Ap with vec_new; r = p = b - A x; then, while k < maxit and
    * ||r|| > tol ||b||:
    *   Ap = A p,  alpha = (r,r) / (p,Ap),  x = x + alpha p,  r = r - alpha Ap,
    *   beta = (r_new, r_new) / (r_old, r_old),  p = r + beta p,  k = k + 1.
    * Keep (r,r) in a variable, to compute it only once per iteration. Free and return k. */
-  return 0;
+
+int cg(const struct Tridiag *A, const double *b, double *x, double tol, int maxit)
+{
+  int N = A -> n;
+  double *r = vec_new(N);
+  double *p = vec_new(N);
+  double *Ap = vec_new(N);
+  int k = 0;
+
+  tridiag_matvec(A, x, Ap);
+
+  for (int i = 0; i < N; i++) {
+    r[i] = b[i] - Ap[i];
+    p[i] = r[i];
+  }
+
+  double rr = dot(r, r, N);
+  double bnorm = norm2(b, N);
+
+  while (k < maxit && sqrt(rr) > tol * bnorm) {
+    tridiag_matvec(A, p, Ap);
+    double alpha = rr / dot(p, Ap, N);
+
+    for (int i = 0; i < n; i++) {
+      x[i] += alpha * p[i];
+      r[i] -= alpha * Ap[i];
+    }
+
+    double rr_new = dot(r, r, N);
+    double beta = rr_new / rr;
+
+    for (int i = 0; i < n; i++){
+      p[i] = r[i] + beta * p[i];
+    }
+
+    rr = rr_new;
+    k++;
+  }
+
+  free(r);
+  free(p);
+  free(Ap);
+  return k;
 }
 
 /* A preconditioner computes z = M^{-1} r. */
@@ -448,6 +489,37 @@ int main(void)
   }
 
   /* Exercise 3 */
+
+  {
+  int N = 20;
+  struct Tridiag A;
+  tridiag_initialize(&A, N); laplacian_1d(&A);
+  double *b = vec_new(N), *xj = vec_new(N), *xs = vec_new(N);
+  model_rhs(N, b, NULL);
+  double rho = cos(PI / (N + 1)); /* rho_J */
+  double k[1000], rj[1000], pj[1000], rs[1000], ps[1000];
+  for (int i = 0; i < 1000; i++) {
+    k[i] = i;
+    rj[i] = rel_residual(&A, b, xj); pj[i] = pow(rho, i);
+    rs[i] = rel_residual(&A, b, xs); ps[i] = pow(rho, 2 * i);
+    jacobi(&A, b, xj, 0.0, 1);    /* one Jacobi iteration */
+    sor(&A, b, xs, 1.0, 0.0, 1);  /* one Gauss-Seidel iteration */
+  }
+  double *y[4] = {rj, pj, rs, ps};
+  plot(1000, k, 4, y, "Jacobi,rho_J^k,Gauss-Seidel,rho_J^{2k}", 1);
+  
+  double om[199], res[199], rh[199];
+  for (int q = 0; q < 199; q++) {
+    om[q] = 0.01 * (q + 1); /* omega = 0.01, ..., 1.99 */
+    vec_zero(xs, N);
+    sor(&A, b, xs, om[q], 0.0, 100); /* 100 SOR iterations */
+    res[q] = rel_residual(&A, b, xs);
+    rh[q] = pow(sor_rho(N, om[q]), 100);
+  }
+  double *z[2] = {res, rh};
+  plot(199, om, 2, z, "residual after 100 iterations,rho(omega)^{100}", 1);
+  free(b); free(xj); free(xs); tridiag_dispose(&A);
+  }
 
   /* Exercise 4 */
 
