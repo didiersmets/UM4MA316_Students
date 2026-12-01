@@ -208,24 +208,79 @@ void laplacian_1d(struct Tridiag *A)
 /* Exercise 2. Jacobi method, starting from the vector x given on input. Stops when
  * ||b - A x|| / ||b|| <= tol, or after maxit iterations. On output, x contains the last
  * iterate. Returns the number of iterations. */
-int jacobi(const struct Tridiag *A, const double *b, double *x, double tol, int maxit)
-{
+
   /* TODO: while k < maxit and rel_residual(A, b, x) > tol:
    *         compute the new iterate in an auxiliary array xn (allocated once, with vec_new):
    *           xn[i] = (b[i] - a[i] x[i-1] - c[i] x[i+1]) / d[i]   (no x[-1], no x[n]),
    *         copy xn into x, and increase k.
-   * Free xn and return k.                                                              */
-  return 0;
+   * Free xn and return k.     */    
+int jacobi(const struct Tridiag *A, const double *b, double *x, double tol, int maxit)
+{
+  int N = A -> n;
+  double * xn = vec_new(N);
+  int k = 0;
+  while (k < maxit && rel_residual(A, b, x) > tol){
+
+    for (int i = 0; i < N; i++) {
+      xn[i] = b[i];
+
+      if (i > 0){
+        xn[i] -= A->a[i] * x[i-1];
+      }
+
+      if (i < N-1){
+        xn[i] -= A->c[i] * x[i+1];
+      }
+
+      xn[i] = xn[i] / A->d[i];
+    }
+
+    for (int i = 0; i < N; i++){
+      x[i] = xn[i];
+    }
+    
+  k++;
+
+  }
+  free(xn);
+  return k;
 }
 
 /* Exercise 2. SOR method with parameter omega (omega = 1: Gauss-Seidel), in place. Same
  * conventions as jacobi. */
+
+/* TODO: as in jacobi, but update x[i] directly in x (no auxiliary array):
+*         gs = (b[i] - a[i] x[i-1] - c[i] x[i+1]) / d[i],
+*         x[i] = (1 - omega) x[i] + omega * gs.                                         */
+
 int sor(const struct Tridiag *A, const double *b, double *x, double omega, double tol, int maxit)
 {
-  /* TODO: as in jacobi, but update x[i] directly in x (no auxiliary array):
-   *         gs = (b[i] - a[i] x[i-1] - c[i] x[i+1]) / d[i],
-   *         x[i] = (1 - omega) x[i] + omega gs.                                         */
-  return 0;
+
+  int N = A -> n;
+  int k = 0;
+    
+  while (k < maxit && rel_residual(A, b, x) > tol) {
+
+    for (int i = 0; i < N; i++) {
+      double gs = b[i];
+
+      if (i > 0){
+        gs -= A->a[i] * x[i-1];
+      }
+
+      if (i < N-1){
+        gs -= A->c[i] * x[i+1];
+      }
+
+      gs = gs / A->d[i];
+
+      x[i] = (1-omega)*x[i] + omega*gs;
+    }
+
+    k++;
+
+  }
+  return k;
 }
 
 /* ======================================================================================
@@ -363,30 +418,34 @@ int main(void)
     int N = 50;
     double h = 1.0 / (N + 1);
     double lambda = 2.0 - 2.0 * cos(PI * h);
-
     struct Tridiag A;
     tridiag_initialize(&A, N);
     laplacian_1d(&A);
-
     double *v = vec_new(N), *Av = vec_new(N);
-
-    for (int i = 0; i < N; i++)
-        v[i] = sin(PI * (i + 1) * h);
-
+    for (int i = 0; i < N; i++) v[i] = sin(PI * (i + 1) * h);
     tridiag_matvec(&A, v, Av);
-
-    for (int i = 0; i < N; i++)
-        v[i] *= lambda;
-
-    printf(" lambda_1 = %.6f, error %.1e\n",
-           lambda, max_diff(Av, v, N));
-
+    for (int i = 0; i < N; i++) v[i] *= lambda;
+    printf(" lambda_1 = %.6f, error %.1e\n", lambda, max_diff(Av, v, N));
     free(v);
     free(Av);
     tridiag_dispose(&A);
   }
 
   /* Exercise 2 */
+
+  {
+    int N = 10;
+    struct Tridiag A;
+    tridiag_initialize(&A, N); laplacian_1d(&A);
+    double *b = vec_new(N), *u = vec_new(N), *x = vec_new(N);
+    model_rhs(N, b, u); /* right-hand side b, exact solution u */
+    int k = jacobi(&A, b, x, 1e-8, 100000);
+    printf(" Jacobi: %4d iterations, error %.1e\n", k, max_diff(x, u, N));
+    vec_zero(x, N);
+    k = sor(&A, b, x, 1.0, 1e-8, 100000);
+    printf(" Gauss-Seidel: %4d iterations, error %.1e\n", k, max_diff(x, u, N));
+    free(b); free(u); free(x); tridiag_dispose(&A);
+  }
 
   /* Exercise 3 */
 
