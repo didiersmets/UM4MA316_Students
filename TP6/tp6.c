@@ -340,6 +340,49 @@ int main(void)
   dense_dispose(&T);
 
   /* Exercise 5 */
+  double v3[9] = {1, 2, 3, 2, 4, 5, 3, 5, 6};
+  int perm[3];
+  dense_initialize(&A, 3); dense_set(&A, v3); dense_copy(&T, &A);
+  ret = lu_decompose(&T);
+  printf(" without pivoting: lu_decompose returns %d\n", ret);
+  dense_dispose(&T); dense_copy(&T, &A);
+  ret = lu_pivot(&T, perm);
+  printf(" with pivoting: lu_pivot returns %d, perm = %d %d %d, T =\n", ret,
+         perm[0], perm[1], perm[2]);
+  dense_print(&T);
+  double x3[3] = {6, 11, 14};
+  lu_pivot_solve(&T, perm, x3);
+  print_vector("x", x3, 3);
+  dense_dispose(&A); dense_dispose(&T);
+
+  // second matrix of Exercise 4, with pivoting
+  double x4[2] = {1, 2};
+  int perm2[2];
+  dense_initialize(&T, 2); dense_set(&T, v2);
+  lu_pivot(&T, perm2); lu_pivot_solve(&T, perm2, x4);
+  print_vector("[eps 1; 1 1], with pivoting: x", x4, 2);
+  dense_dispose(&T);
+
+  // random matrix of size 100, without and with pivoting
+  int perm100[100];
+  double y100[100];
+  dense_initialize(&B, 100);
+  random_matrix(&B);
+  for (int i = 0; i < 100; i++) {
+    x100[i] = 1.0;
+    y100[i] = 1.0;
+  }
+
+  dense_copy(&TB, &B);
+  lu_decompose(&TB); lu_solve(&TB, x100);
+  printf("Residual without pivoting: %e\n", residual(&B, x100, b));
+  dense_dispose(&TB);
+
+  dense_copy(&TB, &B);
+  lu_pivot(&TB, perm100); lu_pivot_solve(&TB, perm100, y100);
+  printf("Residual with pivoting: %e\n", residual(&B, y100, b));
+  dense_dispose(&TB);
+  dense_dispose(&B);
 
   /* Exercise 6 */
 
