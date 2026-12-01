@@ -200,9 +200,6 @@ int lu_pivot(struct DenseMatrix *T, int *perm)
  * b; on output, x contains the solution. Since PA = LU, we solve L U x = P b. */
 void lu_pivot_solve(const struct DenseMatrix *T, const int *perm, double *x)
 {
-  /* TODO: 1) compute P b in an auxiliary array (malloc), entry i being b[perm[i]],
-   *       2) copy it into x and free the auxiliary array, 3) call lu_solve.             */
-
   int n = T -> n;
 
   double* Pb = malloc(n * sizeof(double));
@@ -223,8 +220,17 @@ void lu_pivot_solve(const struct DenseMatrix *T, const int *perm, double *x)
 /* Number of entries of T with |T(i,j)| > TOL. */
 int count_nonzeros(const struct DenseMatrix *T)
 {
-  /* TODO */
-  return 0;
+  int n = T -> n;
+  double* mat = T -> a;
+
+  int count = 0;
+  for(int i = 0; i < n; i++) {
+    for(int j = 0; j < n; j++) {
+      if(absval(mat[i * n + j]) > TOL) count++;
+    }
+  }
+  
+  return count;
 }
 
 /* Arrow matrix (A already allocated, all entries 0): n on the diagonal and 1 in the
@@ -232,7 +238,23 @@ int count_nonzeros(const struct DenseMatrix *T)
  * first = 0. */
 void arrow_matrix(struct DenseMatrix *A, int first)
 {
-  /* TODO */
+  int n = A -> n;
+  double* mat = A -> a;
+
+  for(int i = 0; i < n; i++) mat[i * n + i] = n;
+
+  if(first == 1) {
+    for(int i = 1; i < n; i++) {
+      mat[0 + i] = 1;
+      mat[i * n] = 1;
+    }
+  }
+  else {
+    for(int i = 0; i < n - 1; i++) {
+      mat[(n - 1) * n + i] = 1;
+      mat[i * n + n - 1]   = 1;
+    }
+  }
 }
 
 /* ======================================================================================
@@ -388,7 +410,18 @@ int main(void)
     free(b);
   }
 
-  /* Exercise 6 */
+  printf("--------------\nexcercise 6:\n--------------\n");
+  {
+    struct DenseMatrix A;
+    for (int first = 1; first >= 0; --first) {
+    dense_initialize(&A, 8); arrow_matrix(&A, first); dense_print(&A);
+    int before = count_nonzeros(&A);
+    lu_decompose(&A);
+    printf(" first = %d: %d nonzeros in A, %d in T\n", first, before,
+    count_nonzeros(&A));
+    dense_dispose(&A);
+    }
+  }
 
   return 0;
 }
