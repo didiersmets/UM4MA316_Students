@@ -102,7 +102,6 @@ int tris_are_neighbors(int tri1, int tri2, const struct Mesh *m){
 
 int *build_adjacency_table1(const struct Mesh *m){
     int taille_adj = m->ntri * 3;
-    printf("%d\n",taille_adj); //bizarre, sans cette ligne, j'ai malloc (): invalid size (unsorted)
     int* adj = malloc(taille_adj*sizeof(int));
 
     for(int i = 0; i<taille_adj; i++){
@@ -114,36 +113,39 @@ int *build_adjacency_table1(const struct Mesh *m){
 
 
     while(i<m->ntri){
-        adj[i*m->ntri] = i;
-        for(int j=0; j<m->ntri;j++){
+        for(int j=i; j<m->ntri;j++){
+            
             voisinOuNon = tris_are_neighbors(i,j, m);
             if(voisinOuNon !=-1){
-
               
-                if(adj[i*3+voisinOuNon]!=-1){
+                 if(adj[i*3+voisinOuNon]!=-1){
                     printf("\nREWRITE I\n");
-                    printf("adj[%d] = %d, will be replaced by j = %d\n",i*3+voisinOuNon,adj[i*3+voisinOuNon],j);
+                    printf("adj[%d] = %d, will be replaced by %d\n",i*3+voisinOuNon,adj[i*3+voisinOuNon],j);
                     printf("Probleme : le triangle tri[%d] est voisin avec tri[%d] sur le cote %d mais deja voisin avec tri[%d] \n",i, j , voisinOuNon, adj[i*3+voisinOuNon] );
 
                 } else {
                     if (adj[j*3+tris_are_neighbors(j,i, m)]!= -1 ){
                         printf("\nREWRITE J\n");
-                        printf("adj[%d] = %d, will be replaced by i = %d\n",j*3+tris_are_neighbors(j,i, m),adj[j*3+tris_are_neighbors(j,i, m)],i);
-                        printf("Probleme : le triangle tri[%d] est voisin avec tri[%d] sur le cote %d mais deja voisin avec tri[%d] \n",j, i , tris_are_neighbors(j,i, m), adj[tris_are_neighbors(j,i, m)] );
+                        printf("adj[%d] = %d, will be replaced by %d\n",j*3+tris_are_neighbors(j,i, m),adj[j*3+tris_are_neighbors(j,i, m)],i);
+                        printf("Probleme : le triangle tri[%d] est voisin avec tri[%d] sur le cote %d mais deja voisin avec tri[%d] \n",j, i , tris_are_neighbors(j,i, m), adj[j*3+tris_are_neighbors(j,i, m)] );
 
 
                     }
-                } //problème le triangle tri[5] est voisin au triangle tri[0] et tri[3], d'arête 0 !
-
-
-                adj[i*3+voisinOuNon] = j;
-                adj[j*3+tris_are_neighbors(j,i, m)] = i;
+                } //permet de voir si deux triangles partagent le même voisin pour la même arête
                 
-
+                adj[i*3+voisinOuNon] = j;
+                adj[j*3+tris_are_neighbors(j,i, m)]=i; //puisqu'être voisin est une propriété symétrique
             }
         }
         i++;
     }
+
+    /*for(int i=0; i<taille_adj; i++){
+        if (adj[i]!=-1){
+        printf("adj[%d] = %d\n",i, adj[i]);}
+    } //pour vérifier
+    */
+
     return adj;
 }
 
