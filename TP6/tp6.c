@@ -177,7 +177,43 @@ int lu_pivot(struct DenseMatrix *T, int *perm)
   /* TODO: start with perm[i] = i. For each p: find the row q >= p with the largest
    * |T(q,p)|; if it is < TOL, return -1; swap rows p and q of T (all columns) and
    * perm[p], perm[q]; then eliminate below the pivot as in lu_decompose.               */
-  return -1;
+  int n = T->n;
+
+  for (int i = 0; i < n; i++)
+    perm[i] = i;
+
+  for (int p = 0; p < n; p++) {
+
+    // Pivot: row q >= p with the largest |T(q,p)|
+    int q = p;
+    for (int i = p + 1; i < n; i++)
+      if (absval(T->a[i * n + p]) > absval(T->a[q * n + p]))
+        q = i;
+
+    if (absval(T->a[q * n + p]) < TOL)
+      return -1;
+
+    // Swap rows p and q of T, and perm[p], perm[q]
+    if (q != p) {
+      for (int j = 0; j < n; j++) {
+        double tmp = T->a[p * n + j];
+        T->a[p * n + j] = T->a[q * n + j];
+        T->a[q * n + j] = tmp;
+      }
+      int tmp = perm[p];
+      perm[p] = perm[q];
+      perm[q] = tmp;
+    }
+
+    // Elimination below the pivot, as in lu_decompose
+    for (int i = p + 1; i < n; i++) {
+      T->a[i * n + p] /= T->a[p * n + p];
+      for (int j = p + 1; j < n; j++)
+        T->a[i * n + j] -= T->a[i * n + p] * T->a[p * n + j];
+    }
+  }
+
+  return 0;
 }
 
 /* Solves A x = b, where T and perm contain the PLU factorisation of A. On input, x contains
@@ -186,6 +222,21 @@ void lu_pivot_solve(const struct DenseMatrix *T, const int *perm, double *x)
 {
   /* TODO: 1) compute P b in an auxiliary array (malloc), entry i being b[perm[i]],
    *       2) copy it into x and free the auxiliary array, 3) call lu_solve.             */
+  int n = T->n;
+
+  double *pb = malloc(n * sizeof(double));
+  if (pb == NULL)
+    return;
+
+  for (int i = 0; i < n; i++)
+    pb[i] = x[perm[i]];
+
+  for (int i = 0; i < n; i++)
+    x[i] = pb[i];
+
+  free(pb);
+
+  lu_solve(T, x);
 }
 
 /* ======================================================================================
