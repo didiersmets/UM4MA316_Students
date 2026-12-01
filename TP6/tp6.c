@@ -158,9 +158,6 @@ void lu_solve(const struct DenseMatrix *T, double *x)
  * Returns 0 on success, and -1 if A is singular (all candidate pivots < TOL). */
 int lu_pivot(struct DenseMatrix *T, int *perm)
 {
-  /* TODO: start with perm[i] = i. For each p: find the row q >= p with the largest
-   * |T(q,p)|; if it is < TOL, return -1; swap rows p and q of T (all columns) and
-   * perm[p], perm[q]; then eliminate below the pivot as in lu_decompose.               */
 
   int n = T -> n;
   double *mat = T -> a;
@@ -205,6 +202,18 @@ void lu_pivot_solve(const struct DenseMatrix *T, const int *perm, double *x)
 {
   /* TODO: 1) compute P b in an auxiliary array (malloc), entry i being b[perm[i]],
    *       2) copy it into x and free the auxiliary array, 3) call lu_solve.             */
+
+  int n = T -> n;
+
+  double* Pb = malloc(n * sizeof(double));
+  for(int i = 0; i < n; i++) {
+    Pb[i] = x[perm[i]];
+  }
+
+  for(int i = 0; i < n; i++) x[i] = Pb[i];
+  free(Pb);
+
+  lu_solve(T, x);
 }
 
 /* ======================================================================================
@@ -327,7 +336,57 @@ int main(void)
     dense_dispose(&T);
   }
 
-  /* Exercise 5 */
+
+  printf("--------------\nexcercise 5:\n--------------\n");
+  {
+    struct DenseMatrix A, T;
+    int ret = 0;
+
+    double v3[9] = {1, 2, 3, 2, 4, 5, 3, 5, 6};
+    int perm[3];
+    dense_initialize(&A, 3); dense_set(&A, v3); dense_copy(&T, &A);
+    ret = lu_decompose(&T);
+    printf(" without pivoting: lu_decompose returns %d\n", ret);
+    dense_dispose(&T); dense_copy(&T, &A);
+    ret = lu_pivot(&T, perm);
+    printf(" with pivoting: lu_pivot returns %d, perm = %d %d %d, T =\n", ret,
+    perm[0], perm[1], perm[2]);
+    dense_print(&T);
+    double x3[3] = {6, 11, 14};
+    lu_pivot_solve(&T, perm, x3);
+    print_vector("x", x3, 3);
+  }
+
+  printf("--------------\nexcercise 5.4:\n--------------\n");
+  {
+    int n = 100;
+
+    struct DenseMatrix A, T;
+    double* b = malloc(n * sizeof(double));
+    double* x = malloc(n * sizeof(double));
+
+    dense_initialize(&A, n); random_matrix(&A); dense_copy(&T, &A);
+    for(int i = 0; i < n; i++) {
+      b[i] = 1;
+      x[i] = 1;
+    }
+
+    lu_decompose(&T);
+    lu_solve(&T, x);
+    printf("LU without pivoting residual: %e\n", residual(&A, x, b));
+
+    dense_copy(&T, &A);
+    for(int i = 0; i < n; i++) x[i] = 1;
+    int *perm = malloc(n * sizeof(int));
+    lu_pivot(&T, perm);
+    lu_pivot_solve(&T, perm, x);
+    printf("LU with pivoting residual: %e\n", residual(&A, x, b));
+
+    dense_dispose(&A);
+    dense_dispose(&T);
+    free(x);
+    free(b);
+  }
 
   /* Exercise 6 */
 
