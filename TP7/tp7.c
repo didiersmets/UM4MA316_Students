@@ -61,19 +61,20 @@ void tridiag_matvec(const struct Tridiag *A, const double *x, double *y)
 /* A new vector of n zeros (to release with free). */
 double *vec_new(int n) { return calloc(n, sizeof(double)); /*initializes at 0 */ }
 
-/* x = 0 */
+/* Zeros out the passed vetor (for all x, x = 0) */
 void vec_zero(double *x, int n)
 {
   for (int i = 0; i < n; i++) x[i] = 0.0;
 }
 
+/* dot product between vectors x and y */
 double dot(const double *x, const double *y, int n)
 {
   double s = 0.0;
   for (int i = 0; i < n; i++) s += x[i] * y[i];
   return s;
 }
-
+/* Calculates the L2 norm of the vectors (Sqrt(sum(x^2)))*/
 double norm2(const double *x, int n) { return sqrt(dot(x, x, n)); }
 
 /* Relative residual ||b - A x|| / ||b|| (2-norm). */
@@ -99,15 +100,16 @@ double max_diff(const double *x, const double *y, int n)
   return m;
 }
 
-/* Right-hand side b_i = h^2 (source f = 1) and exact solution u_i = x_i (1 - x_i) / 2 of the
+/* Right-hand side b_i = h^2 (source f = 1) 
+ * and exact solution u_i = x_i (1 - x_i) / 2 of the
  * discrete problem -u_{i-1} + 2 u_i - u_{i+1} = h^2, with x_i = (i+1) h, h = 1/(N+1). */
 void model_rhs(int N, double *b, double *u)
 {
   double h = 1.0 / (N + 1);
   for (int i = 0; i < N; i++) {
-    double x = (i + 1) * h;
-    b[i] = h * h;
-    if (u) u[i] = x * (1.0 - x) / 2.0;
+    double x = (i + 1) * h; // defines points on grid
+    b[i] = h * h; //known vector is h^2
+    if (u) u[i] = x * (1.0 - x) / 2.0; // known solution
   }
 }
 
@@ -197,7 +199,12 @@ void convection_diffusion_1d(struct Tridiag *A, double gamma)
  * 2 on the diagonal, -1 above and below. */
 void laplacian_1d(struct Tridiag *A)
 {
-  /* TODO */
+    for(int i=0; i < A->n; i++){
+      A->d[i] = 2.0;
+      A->a[i] = -1.0;
+      A->c[i] = -1.0;
+    }
+
 }
 
 /* Exercise 2. Jacobi method, starting from the vector x given on input. Stops when
@@ -210,6 +217,23 @@ int jacobi(const struct Tridiag *A, const double *b, double *x, double tol, int 
    *           xn[i] = (b[i] - a[i] x[i-1] - c[i] x[i+1]) / d[i]   (no x[-1], no x[n]),
    *         copy xn into x, and increase k.
    * Free xn and return k.                                                              */
+  int n = A->n;
+  
+   double *xn = vec_new(n);
+
+   xn[0] = x[0];
+
+   int k = 1;
+   while(k < maxit && rel_residual(A,b,x) > tol){
+    for (int i = 0; i < n; n++{
+      xn[i] = (b[i] - A->a[i] x[i-1] - c[i] * x[i+1]) / d[k];
+
+    }
+    
+
+    k++;
+   }
+
   return 0;
 }
 
@@ -354,8 +378,20 @@ int gmres(const struct Tridiag *A, const double *b, double *x, int K, double tol
 int main(void)
 {
   /* Exercise 1 */
+  int N = 50;
+  double h = 1.0 / (N + 1), lambda = 2.0 - 2.0 * cos(PI * h);
+  struct Tridiag A;
+  tridiag_initialize(&A, N); laplacian_1d(&A);
+  double *v = vec_new(N), *Av = vec_new(N);
+  for (int i = 0; i < N; i++) v[i] = sin(PI * (i + 1) * h); /* v = v_1 */
+  tridiag_matvec(&A, v, Av);
+  for (int i = 0; i < N; i++) v[i] *= lambda; /* now v = lambda_1 v_1 */
+  printf(" lambda_1 = %.6f, error %.1e\n", lambda, max_diff(Av, v, N));
+  free(v); free(Av); tridiag_dispose(&A);
 
   /* Exercise 2 */
+
+  
 
   /* Exercise 3 */
 
