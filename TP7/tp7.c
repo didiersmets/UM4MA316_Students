@@ -59,7 +59,7 @@ void tridiag_matvec(const struct Tridiag *A, const double *x, double *y)
 }
 
 /* A new vector of n zeros (to release with free). */
-double *vec_new(int n) { return calloc(n, sizeof(double)); //initializes at 0 }
+double *vec_new(int n) { return calloc(n, sizeof(double)); /*initializes at 0 */ }
 
 /* x = 0 */
 void vec_zero(double *x, int n)
