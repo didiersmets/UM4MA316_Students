@@ -197,7 +197,12 @@ void convection_diffusion_1d(struct Tridiag *A, double gamma)
  * 2 on the diagonal, -1 above and below. */
 void laplacian_1d(struct Tridiag *A)
 {
-  /* TODO */
+  for (int i = 0; i < A->n; i++){
+    A->a[i] = -1.0;
+    A->d[i] = 2.0;
+    A->c[i] = -1.0;
+  }
+
 }
 
 /* Exercise 2. Jacobi method, starting from the vector x given on input. Stops when
@@ -354,6 +359,32 @@ int gmres(const struct Tridiag *A, const double *b, double *x, int K, double tol
 int main(void)
 {
   /* Exercise 1 */
+  {
+    int N = 50;
+    double h = 1.0 / (N + 1);
+    double lambda = 2.0 - 2.0 * cos(PI * h);
+
+    struct Tridiag A;
+    tridiag_initialize(&A, N);
+    laplacian_1d(&A);
+
+    double *v = vec_new(N), *Av = vec_new(N);
+
+    for (int i = 0; i < N; i++)
+        v[i] = sin(PI * (i + 1) * h);
+
+    tridiag_matvec(&A, v, Av);
+
+    for (int i = 0; i < N; i++)
+        v[i] *= lambda;
+
+    printf(" lambda_1 = %.6f, error %.1e\n",
+           lambda, max_diff(Av, v, N));
+
+    free(v);
+    free(Av);
+    tridiag_dispose(&A);
+  }
 
   /* Exercise 2 */
 
