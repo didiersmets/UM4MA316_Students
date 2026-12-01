@@ -162,9 +162,7 @@ void lu_solve(const struct DenseMatrix *T, double *x)
 
     x[j] = x[j] / T->a[j * n + j];
   }
-    
-  return x;
-}     
+}
 
 
 /* ======================================================================================
@@ -233,17 +231,22 @@ int main(void)
   double x[3] = {7, 8, 7};
   lu_solve(&T, x);
   print_vector("x", x, 3);
-
+  dense_dispose(&A);
+  dense_dispose(&T);
 
   struct DenseMatrix B, TB;
   dense_initialize(&B, 100);
   random_dd_matrix(&B);
   dense_copy(&TB,&B);
 
+  double b[100], x100[100];
+  for(int i=0; i < 100; i++){
+    b[i] = 1.0;
+    x100[i] = 1.0;
+  }
+
   int ret2 = lu_decompose(&TB);
   if(ret2==0){
-    double b[100] = {1};
-    double x100[100] = {1};
     lu_solve(&TB, x100);
 
     double resid = residual(&B, x100, b);
@@ -251,6 +254,9 @@ int main(void)
     printf("Residual: %e\n",resid);
   }else
     printf("LU factorisation failed\n");
+
+  dense_dispose(&B);
+  dense_dispose(&TB);
 
   /* Exercise 3 */
   printf(" %6s %14s %14s\n", "n", "factorise (s)", "solve (s)");
