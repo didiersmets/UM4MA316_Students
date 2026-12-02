@@ -149,39 +149,42 @@ int plate_mesh2D(struct Mesh2D *m, int nx, int ny)
    *       3) loop over the cells to fill m->tri.                                        */
     initialize_mesh2D(m, (nx + 1) * (ny + 1), 2 * nx * ny);
     size_t t = 0;
-    for (size_t i = 0 ; i < nx + 1 ; i++) {
-	for (size_t j = 0 ; j < ny + 1 ; j++) {
+    for (size_t j = 0 ; j <= ny ; j++) {
+	for (size_t i = 0 ; i <= nx ; i++) {
 	    m->vert[j * (nx + 1) + i].x = i * L / nx;
 	    m->vert[j * (nx + 1) + i].y = j * H / ny;
-	    if (i + j % 2 == 0) {
-		m->tri[t].v[0] = j * (nx + 1) + i;  
-		m->tri[t].v[1] = j * (nx + 1) + i + 1;
-		m->tri[t].v[2] = j * (nx + 1) + i + nx + 1;
+	}
+    }
+    for (size_t j = 0; j < ny; j++) {
+	for (size_t i = 0; i < nx; i++) {
+	    size_t a = j * (nx + 1) + i;
+	    size_t b = a + 1;
+	    size_t c = a + (nx + 1);
+	    size_t d = c + 1;
 
+	    if ((i + j) % 2 == 0) {
+		m->tri[t].v[0] = a;
+		m->tri[t].v[1] = b;
+		m->tri[t].v[2] = d;
 		t++;
-
-		m->tri[t].v[0] = j * (nx + 1) + i;  
-		m->tri[t].v[1] = j * (nx + 1) + i + nx + 1;
-		m->tri[t].v[2] = j * (nx + 1) + i + 1;
+		m->tri[t].v[0] = a;
+		m->tri[t].v[1] = d;
+		m->tri[t].v[2] = c;
 		t++;
-	    }
-	    else {
-		m->tri[t].v[0] = j * (nx + 1) + i;  
-		m->tri[t].v[1] = j * (nx + 1) + i + 1;
-		m->tri[t].v[2] = j * (nx + 1) + i + nx + 1;
-
+	    } else {
+		m->tri[t].v[0] = a;
+		m->tri[t].v[1] = b;
+		m->tri[t].v[2] = c;
 		t++;
-
-		m->tri[t].v[0] = j * (nx + 1) + i;  
-		m->tri[t].v[1] = j * (nx + 1) + i + nx + 1;
-		m->tri[t].v[2] = j * (nx + 1) + i + 1;
+		m->tri[t].v[0] = b;
+		m->tri[t].v[1] = d;
+		m->tri[t].v[2] = c;
 		t++;
 	    }
 	}
-	return 0;
     }
 
-  return -1;
+  return 0;
 }
 
 /* ======================================================================================
@@ -193,7 +196,22 @@ int plate_mesh2D(struct Mesh2D *m, int nx, int ny)
 int *boundary_vertices(const struct Mesh2D *m, const struct EdgeTable *et)
 {
   /* TODO */
-  return NULL;
+
+    size_t a, b;
+    int *on_bdry = calloc(m->nv, sizeof(int)); 
+    for (size_t i = 0 ; i < m->nt ; i++) {
+	for (size_t j = 0 ; j < 3 ; j++) {
+	    a = m->tri[i].v[j];
+	    b = m->tri[i].v[(j + 1) % 3];
+
+	    if (edge_table_find(b, a , et, m) == -1) {
+		on_bdry[a] = 1;
+		on_bdry[b] = 1;
+	    }
+	}
+    }
+
+    return on_bdry;
 }
 
 /* Writes the neighbours of v into nbrs, each one once, and returns their number (the degree
@@ -203,8 +221,33 @@ int *boundary_vertices(const struct Mesh2D *m, const struct EdgeTable *et)
  * The array nbrs must be large enough. */
 int vertex_neighbours(int v, const struct EdgeTable *et, const struct Mesh2D *m, int *nbrs)
 {
-  /* TODO */
-  return 0;
+    /* TODO */
+    int v_neighbours = 0;
+    for (int e = et->head[v]; e != -1; e = et->next[e]) {
+	int i = e / 3, j = e % 3;
+
+	int flag[2] = {0, 0};
+	for (size_t k = 0 ; k < v_neighbours ; k++) {
+	    if (nbrs[k] == m->tri[i].v[(j + 1) % 3]) {
+		flag[0] = 1;
+	    }
+	    if (nbrs[k] == m->tri[i].v[(j + 2) % 3]) {
+		flag[1] = 1;
+	    }
+	    if (flag[0] == 1 && flag[1] == 1) {
+		break;
+	    }
+	}
+	if (flag[0] == 0) {
+	    nbrs[v_neighbours] = m->tri[i].v[(j + 1) % 3];
+	    v_neighbours += 1;
+	}
+	if (flag[1] == 0) {
+	    nbrs[v_neighbours] = m->tri[i].v[(j + 2) % 3];
+	    v_neighbours += 1;
+	}
+    }
+    return v_neighbours;
 }
 
 /* ======================================================================================
@@ -363,6 +406,9 @@ int main(void)
     plate_mesh2D(&m, 4, 2);
     print_mesh(&m);
   /* Exercise 2 */
+    struct EdgeTable et = build_edge_table(&m);
+    int *on_bdry = boundary_vertices(&m, &et);
+    print_neighbours(&m, &et, on_bdry);
 
   /* Exercise 3 */
 
