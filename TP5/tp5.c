@@ -300,16 +300,39 @@ void csr_print(const struct CSRMatrix *A)
  * the interior vertices are numbered 0, 1, ..., N-1 in increasing order. Returns N. */
 int number_unknowns(const int *on_bdry, int nv, int *num)
 {
-  /* TODO */
-  return 0;
+    /* TODO */
+    int n = 0;
+    for (size_t i = 0 ; i < nv ; i++) {
+	if (on_bdry[i] == 1) {
+	    num[i] = -1;
+	} else {
+	    num[i] = n;
+	    n++;
+	}
+    }
+
+    return n;
 }
 
 /* Number of nonzero entries of A: for each interior vertex, 1 (diagonal) plus the number
  * of its interior neighbours. */
 int count_nonzeros(const struct Mesh2D *m, const struct EdgeTable *et, const int *num)
 {
-  /* TODO */
-  return 0;
+    /* TODO */
+    int nz = 0;
+    for (size_t i = 0 ; i < m->nv ; i++) {
+	if (num[i] != -1) {
+	    nz += 1;
+	    int nbrs[MAX_NBRS];
+	    int d = vertex_neighbours(i, et, m, nbrs);
+	    for (size_t k = 0 ; k < d ; k++) {
+		if (num[nbrs[k]] != -1) {
+		    nz++;
+		}
+	    }
+	}
+    }
+    return nz;
 }
 
 /* Builds A (with csr_initialize) and fills b (allocated by the caller, size N).
@@ -321,13 +344,40 @@ int count_nonzeros(const struct Mesh2D *m, const struct EdgeTable *et, const int
 int assemble_plate(const struct Mesh2D *m, const struct EdgeTable *et, const int *num, int N,
                    struct CSRMatrix *A, double *b)
 {
-  /* TODO: 1) call csr_initialize with n = N and nnz = count_nonzeros(m, et, num),
-   *       2) set A->row_ptr[0] = 0 and int pos = 0 (next free position in val, col_ind),
-   *       3) loop over the vertices; for each interior vertex v, with i = num[v]:
-   *          write the diagonal entry, then the entries of the interior neighbours,
-   *          set b[i] = 0 and add g(w) for each boundary neighbour w,
-   *          and set A->row_ptr[i+1] = pos at the end of the row.                       */
-  return -1;
+    /* TODO: 1) call csr_initialize with n = N and nnz = count_nonzeros(m, et, num),
+     *       2) set A->row_ptr[0] = 0 and int pos = 0 (next free position in val, col_ind),
+     *       3) loop over the vertices; for each interior vertex v, with i = num[v]:
+     *          write the diagonal entry, then the entries of the interior neighbours,
+     *          set b[i] = 0 and add g(w) for each boundary neighbour w,
+     *          and set A->row_ptr[i+1] = pos at the end of the row.                       */
+    csr_initialize(A, N, count_nonzeros(m, et, num));
+    int pos = 0;
+    A->row_ptr[0] = pos;
+    for (size_t v = 0 ; v < m->nv ; v++) {
+	int i = num[v];
+	if (i != -1) {
+	    int nbrs[MAX_NBRS];
+	    int d = vertex_neighbours(v, et, m, nbrs);
+	    A->val[pos] = d;
+	    A->col_ind[pos] = i;
+	    pos++;
+
+	    b[i] = 0;
+	    for (size_t k = 0 ; k < d ; k++) {
+		if (num[nbrs[k]] != -1) {
+		    A->val[pos] = -1;
+		    A->col_ind[pos] = num[nbrs[k]];
+		    pos++;
+		}
+		else {
+		    b[i] += g(m->vert[nbrs[k]].x, m->vert[nbrs[k]].y);
+		}
+	    }
+	    A->row_ptr[i+1] = pos;
+	}
+    }
+
+    return 0;
 }
 
 /* ======================================================================================
@@ -411,7 +461,14 @@ int main(void)
     print_neighbours(&m, &et, on_bdry);
 
   /* Exercise 3 */
-
+    int num[15];
+    int N = number_unknowns(on_bdry, m.nv, num);
+    print_numbering(num, m.nv);
+    printf(" N = %d, nnz = %d\n", N, count_nonzeros(&m, &et, num));
+    struct CSRMatrix A;
+    double b[3];
+    assemble_plate(&m, &et, num, N, &A, b);
+    print_system(&A, b);
   /* Exercise 4 */
 
   return 0;
