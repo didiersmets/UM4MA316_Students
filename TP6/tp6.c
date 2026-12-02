@@ -247,7 +247,13 @@ void lu_pivot_solve(const struct DenseMatrix *T, const int *perm, double *x)
 int count_nonzeros(const struct DenseMatrix *T)
 {
   /* TODO */
-  return 0;
+  int nnz = 0;
+
+  for (int k = 0; k < T->n * T->n; k++)
+    if (absval(T->a[k]) > TOL)
+      nnz++;
+
+  return nnz;
 }
 
 /* Arrow matrix (A already allocated, all entries 0): n on the diagonal and 1 in the
@@ -256,6 +262,16 @@ int count_nonzeros(const struct DenseMatrix *T)
 void arrow_matrix(struct DenseMatrix *A, int first)
 {
   /* TODO */
+  int n = A->n;
+  int k = first ? 0 : n - 1; // row and column of the arrow
+
+  for (int i = 0; i < n; i++) {
+    A->a[k * n + i] = 1;
+    A->a[i * n + k] = 1;
+  }
+
+  for (int i = 0; i < n; i++)
+    A->a[i * n + i] = n;
 }
 
 /* ======================================================================================
@@ -385,6 +401,14 @@ int main(void)
   dense_dispose(&B);
 
   /* Exercise 6 */
+  for (int first = 1; first >= 0; --first) {
+    dense_initialize(&A, 8); arrow_matrix(&A, first); dense_print(&A);
+    int before = count_nonzeros(&A);
+    lu_decompose(&A);
+    printf(" first = %d: %d nonzeros in A, %d in T\n", first, before,
+           count_nonzeros(&A));
+    dense_dispose(&A);
+  }
 
   return 0;
 }
