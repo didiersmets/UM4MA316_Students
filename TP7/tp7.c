@@ -318,7 +318,7 @@ int cg(const struct Tridiag *A, const double *b, double *x, double tol, int maxi
     tridiag_matvec(A, p, Ap);
     double alpha = rr / dot(p, Ap, N);
 
-    for (int i = 0; i < n; i++) {
+    for (int i = 0; i < N; i++) {
       x[i] += alpha * p[i];
       r[i] -= alpha * Ap[i];
     }
@@ -326,7 +326,7 @@ int cg(const struct Tridiag *A, const double *b, double *x, double tol, int maxi
     double rr_new = dot(r, r, N);
     double beta = rr_new / rr;
 
-    for (int i = 0; i < n; i++){
+    for (int i = 0; i < N; i++){
       p[i] = r[i] + beta * p[i];
     }
 
@@ -358,13 +358,14 @@ void prec_sgs(const struct Tridiag *A, const double *r, double *z)
 }
 
 /* Exercise 5. Preconditioned conjugate gradient (Algorithm 4.5), same conventions as cg. */
-int pcg(const struct Tridiag *A, const double *b, double *x, Preconditioner M, double tol,
-        int maxit)
-{
   /* TODO: copy cg and add z = M^{-1} r, computed by M(A, r, z):
    *   r = b - A x,  z = M^{-1} r,  d = z;  while k < maxit and ||r|| > tol ||b||:
    *   Ad = A d,  alpha = (r,z) / (d,Ad),  x = x + alpha d,  r = r - alpha Ad,
    *   z = M^{-1} r,  beta = (r,z)_new / (r,z)_old,  d = z + beta d,  k = k + 1.        */
+int pcg(const struct Tridiag *A, const double *b, double *x, Preconditioner M, double tol, int maxit)
+{
+  
+
   return 0;
 }
 
@@ -523,7 +524,39 @@ int main(void)
 
   /* Exercise 4 */
 
+  {
+  int N = 6;
+  struct Tridiag A;
+  tridiag_initialize(&A, N); laplacian_1d(&A);
+  double *b = vec_new(N), *x = vec_new(N);
+  for (int i = 0; i < N; i++) b[i] = i + 1; /* b = (1, 2, ..., 6) */
+  for (int k = 0; k <= N; k++) {
+    vec_zero(x, N);
+    cg(&A, b, x, 0.0, k); /* k iterations from x = 0 */
+    printf(" k = %d: residual %.1e\n", k, rel_residual(&A, b, x));
+  }
+  free(b); free(x); tridiag_dispose(&A);
+  }
+
+  printf(" %5s %8s %6s %6s %10s\n", "N", "Jacobi", "SOR", "CG", "CG error");
+  for (int N = 25; N <= 200; N = 2 * N) {
+    struct Tridiag A;
+    tridiag_initialize(&A, N); laplacian_1d(&A);
+    double *b = vec_new(N), *u = vec_new(N), *x = vec_new(N);
+    model_rhs(N, b, u);
+    double omega = 2.0 / (1.0 + sin(PI / (N + 1)));
+    int kj = jacobi(&A, b, x, 1e-8, 1000000);
+    vec_zero(x, N);
+    int ks = sor(&A, b, x, omega, 1e-8, 1000000);
+    vec_zero(x, N);
+    int kc = cg(&A, b, x, 1e-8, 10 * N);
+    printf(" %5d %8d %6d %6d %10.1e\n", N, kj, ks, kc, max_diff(x, u, N));
+    free(b); free(u); free(x); tridiag_dispose(&A);
+  }
+
   /* Exercise 5 */
+
+
 
   /* Exercise 6 */
 
