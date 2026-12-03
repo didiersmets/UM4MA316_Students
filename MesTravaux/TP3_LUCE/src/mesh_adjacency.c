@@ -25,8 +25,9 @@ int tris_are_neighbors(int tri1, int tri2, const struct Mesh *m){
 
 
 
-    if (tri1>m->ntri || tri2>m->ntri){
+    if (tri1<0 || tri2<0 || tri1>=m->ntri || tri2>=m->ntri){
         fprintf(stdout,"erreur : indices trop grands par rapport au nombre de triangles\n");
+        return -1;
     }
     int i = 0;
     int j = 0;

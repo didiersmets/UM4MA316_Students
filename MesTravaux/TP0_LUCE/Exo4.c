@@ -20,7 +20,7 @@ void Ex4_q2(int n){
 
     for(int j=0; j<n; j++){
         float xj = xmin + j*delta_x;
-        float yj = xj == 0 ? 0.0 : sin(xj)/xj;
+        float yj = xj == 0 ? 1.0 : sin(xj)/xj;
         fprintf(f,"%f   %f\n",xj,yj);
 
     }
