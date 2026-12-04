@@ -23,7 +23,8 @@
  *   a[i] = A(i, i-1)  (below the diagonal, a[0] is not used),
  *   d[i] = A(i, i)    (diagonal),
  *   c[i] = A(i, i+1)  (above the diagonal, c[n-1] is not used).                          */
-struct Tridiag {
+struct Tridiag
+{
   int n;
   double *a, *d, *c;
 };
@@ -34,7 +35,8 @@ int tridiag_initialize(struct Tridiag *A, int n)
   A->a = calloc(n, sizeof(double));
   A->d = calloc(n, sizeof(double));
   A->c = calloc(n, sizeof(double));
-  if (A->a == NULL || A->d == NULL || A->c == NULL) {
+  if (A->a == NULL || A->d == NULL || A->c == NULL)
+  {
     return -1;
   }
   return 0;
@@ -51,10 +53,13 @@ void tridiag_dispose(struct Tridiag *A)
 void tridiag_matvec(const struct Tridiag *A, const double *x, double *y)
 {
   int n = A->n;
-  for (int i = 0; i < n; i++) {
+  for (int i = 0; i < n; i++)
+  {
     y[i] = A->d[i] * x[i];
-    if (i > 0) y[i] += A->a[i] * x[i - 1];
-    if (i < n - 1) y[i] += A->c[i] * x[i + 1];
+    if (i > 0)
+      y[i] += A->a[i] * x[i - 1];
+    if (i < n - 1)
+      y[i] += A->c[i] * x[i + 1];
   }
 }
 
@@ -64,13 +69,15 @@ double *vec_new(int n) { return calloc(n, sizeof(double)); }
 /* x = 0 */
 void vec_zero(double *x, int n)
 {
-  for (int i = 0; i < n; i++) x[i] = 0.0;
+  for (int i = 0; i < n; i++)
+    x[i] = 0.0;
 }
 
 double dot(const double *x, const double *y, int n)
 {
   double s = 0.0;
-  for (int i = 0; i < n; i++) s += x[i] * y[i];
+  for (int i = 0; i < n; i++)
+    s += x[i] * y[i];
   return s;
 }
 
@@ -81,10 +88,13 @@ double rel_residual(const struct Tridiag *A, const double *b, const double *x)
 {
   int n = A->n;
   double r2 = 0.0;
-  for (int i = 0; i < n; i++) {
+  for (int i = 0; i < n; i++)
+  {
     double s = b[i] - A->d[i] * x[i];
-    if (i > 0) s -= A->a[i] * x[i - 1];
-    if (i < n - 1) s -= A->c[i] * x[i + 1];
+    if (i > 0)
+      s -= A->a[i] * x[i - 1];
+    if (i < n - 1)
+      s -= A->c[i] * x[i + 1];
     r2 += s * s;
   }
   return sqrt(r2) / norm2(b, n);
@@ -95,7 +105,8 @@ double max_diff(const double *x, const double *y, int n)
 {
   double m = 0.0;
   for (int i = 0; i < n; i++)
-    if (fabs(x[i] - y[i]) > m) m = fabs(x[i] - y[i]);
+    if (fabs(x[i] - y[i]) > m)
+      m = fabs(x[i] - y[i]);
   return m;
 }
 
@@ -104,10 +115,12 @@ double max_diff(const double *x, const double *y, int n)
 void model_rhs(int N, double *b, double *u)
 {
   double h = 1.0 / (N + 1);
-  for (int i = 0; i < N; i++) {
+  for (int i = 0; i < N; i++)
+  {
     double x = (i + 1) * h;
     b[i] = h * h;
-    if (u) u[i] = x * (1.0 - x) / 2.0;
+    if (u)
+      u[i] = x * (1.0 - x) / 2.0;
   }
 }
 
@@ -119,7 +132,8 @@ void model_rhs(int N, double *b, double *u)
 double sor_rho(int N, double omega)
 {
   double mu = cos(PI / (N + 1)), disc = omega * omega * mu * mu - 4.0 * (omega - 1.0);
-  if (disc <= 0.0) return omega - 1.0;
+  if (disc <= 0.0)
+    return omega - 1.0;
   double s = (omega * mu + sqrt(disc)) / 2.0;
   return s * s;
 }
@@ -137,27 +151,34 @@ double sor_rho(int N, double omega)
 #endif
 void plot(int n, const double *x, int m, double *y[], const char *titles, int logy)
 {
-  if (system("gnuplot --version > " NO_OUTPUT " 2>&1") != 0) {
+  if (system("gnuplot --version > " NO_OUTPUT " 2>&1") != 0)
+  {
     printf("  (gnuplot not found, some values instead: %s)\n", titles);
-    for (int i = 0; i < n; i += (n + 4) / 5) {
+    for (int i = 0; i < n; i += (n + 4) / 5)
+    {
       printf("  %8.3g", x[i]);
-      for (int j = 0; j < m; j++) printf(" %10.2e", y[j][i]);
+      for (int j = 0; j < m; j++)
+        printf(" %10.2e", y[j][i]);
       printf("\n");
     }
     return;
   }
   fflush(stdout);
   FILE *gp = popen("gnuplot -p", "w");
-  if (logy) fprintf(gp, "set logscale y\n");
+  if (logy)
+    fprintf(gp, "set logscale y\n");
   fprintf(gp, "plot");
-  for (int j = 0; j < m; j++) {
-    int len = strcspn(titles, ",");                 /* length of the j-th title */
+  for (int j = 0; j < m; j++)
+  {
+    int len = strcspn(titles, ","); /* length of the j-th title */
     fprintf(gp, "%s '-' with lines title '%.*s'", j > 0 ? "," : "", len, titles);
     titles += len + (titles[len] == ',');
   }
   fprintf(gp, "\n");
-  for (int j = 0; j < m; j++) {
-    for (int i = 0; i < n; i++) fprintf(gp, "%g %g\n", x[i], y[j][i]);
+  for (int j = 0; j < m; j++)
+  {
+    for (int i = 0; i < n; i++)
+      fprintf(gp, "%g %g\n", x[i], y[j][i]);
     fprintf(gp, "e\n");
   }
   pclose(gp);
@@ -169,10 +190,12 @@ void plot(int n, const double *x, int m, double *y[], const char *titles, int lo
 void ramp_rhs(int N, double *b, double *u)
 {
   double h = 1.0 / (N + 1);
-  for (int i = 0; i < N; i++) {
+  for (int i = 0; i < N; i++)
+  {
     double x = (i + 1) * h;
     b[i] = h * h * x;
-    if (u) u[i] = x * (1.0 - x * x) / 6.0;
+    if (u)
+      u[i] = x * (1.0 - x * x) / 6.0;
   }
 }
 
@@ -182,7 +205,8 @@ void convection_diffusion_1d(struct Tridiag *A, double gamma)
 {
   int N = A->n;
   double h = 1.0 / (N + 1);
-  for (int i = 0; i < N; i++) {
+  for (int i = 0; i < N; i++)
+  {
     A->a[i] = -1.0 - gamma * h / 2.0;
     A->d[i] = 2.0;
     A->c[i] = -1.0 + gamma * h / 2.0;
@@ -197,7 +221,12 @@ void convection_diffusion_1d(struct Tridiag *A, double gamma)
  * 2 on the diagonal, -1 above and below. */
 void laplacian_1d(struct Tridiag *A)
 {
-  /* TODO */
+  int n = A->n;
+  for(int i = 0; i<n; i++){
+    if (i>0) A->a[i] = -1;
+    if (i<n-1) A->c[i] = -1;
+    A->d[i] = 2;
+  }
 }
 
 /* Exercise 2. Jacobi method, starting from the vector x given on input. Stops when
@@ -245,7 +274,8 @@ typedef void (*Preconditioner)(const struct Tridiag *A, const double *r, double 
 /* Provided: M = identity, z = r (PCG is then exactly CG). */
 void prec_identity(const struct Tridiag *A, const double *r, double *z)
 {
-  for (int i = 0; i < A->n; i++) z[i] = r[i];
+  for (int i = 0; i < A->n; i++)
+    z[i] = r[i];
 }
 
 /* Exercise 5. Symmetric Gauss-Seidel preconditioner: M = (D - E) D^{-1} (D - F), i.e. one
@@ -276,12 +306,15 @@ void least_squares_hessenberg(const double *H, int K, int k, double beta, double
 {
   double *R = malloc((k + 1) * k * sizeof(double)), *g = calloc(k + 1, sizeof(double));
   for (int i = 0; i <= k; i++)
-    for (int j = 0; j < k; j++) R[i * k + j] = H[i * K + j];
+    for (int j = 0; j < k; j++)
+      R[i * k + j] = H[i * K + j];
   g[0] = beta;
-  for (int j = 0; j < k; j++) { /* rotation cancelling R(j+1, j) */
+  for (int j = 0; j < k; j++)
+  { /* rotation cancelling R(j+1, j) */
     double a = R[j * k + j], b = R[(j + 1) * k + j], r = sqrt(a * a + b * b);
     double cs = a / r, sn = b / r;
-    for (int l = j; l < k; l++) {
+    for (int l = j; l < k; l++)
+    {
       double u = R[j * k + l], w = R[(j + 1) * k + l];
       R[j * k + l] = cs * u + sn * w;
       R[(j + 1) * k + l] = -sn * u + cs * w;
@@ -290,12 +323,15 @@ void least_squares_hessenberg(const double *H, int K, int k, double beta, double
     g[j] = cs * u;
     g[j + 1] = -sn * u;
   }
-  for (int i = k - 1; i >= 0; --i) { /* back substitution with the triangular part */
+  for (int i = k - 1; i >= 0; --i)
+  { /* back substitution with the triangular part */
     y[i] = g[i];
-    for (int l = i + 1; l < k; l++) y[i] -= R[i * k + l] * y[l];
+    for (int l = i + 1; l < k; l++)
+      y[i] -= R[i * k + l] * y[l];
     y[i] /= R[i * k + i];
   }
-  free(R); free(g);
+  free(R);
+  free(g);
 }
 
 /* Provided. Checks the output of arnoldi: prints max |(v_i, v_j) - delta_ij| (orthonormality)
@@ -308,11 +344,14 @@ void check_arnoldi(const struct Tridiag *A, const double *V, const double *H, in
   for (int i = 0; i <= k; i++)
     for (int j = 0; j <= k; j++)
       orth = fmax(orth, fabs(dot(V + i * n, V + j * n, n) - (i == j)));
-  for (int j = 0; j < k; j++) {
+  for (int j = 0; j < k; j++)
+  {
     tridiag_matvec(A, V + j * n, Av);
-    for (int l = 0; l < n; l++) {
+    for (int l = 0; l < n; l++)
+    {
       double s = Av[l];
-      for (int i = 0; i <= j + 1; i++) s -= H[i * K + j] * V[i * n + l];
+      for (int i = 0; i <= j + 1; i++)
+        s -= H[i * K + j] * V[i * n + l];
       rel = fmax(rel, fabs(s));
     }
   }
@@ -353,7 +392,21 @@ int gmres(const struct Tridiag *A, const double *b, double *x, int K, double tol
 
 int main(void)
 {
-  /* Exercise 1 */
+  int N = 50;
+  double h = 1.0 / (N + 1), lambda = 2.0 - 2.0 * cos(PI * h);
+  struct Tridiag A;
+  tridiag_initialize(&A, N);
+  laplacian_1d(&A);
+  double *v = vec_new(N), *Av = vec_new(N);
+  for (int i = 0; i < N; i++)
+    v[i] = sin(PI * (i + 1) * h); /* v = v_1 */
+  tridiag_matvec(&A, v, Av);
+  for (int i = 0; i < N; i++)
+    v[i] *= lambda; /* now v = lambda_1 v_1 */
+  printf(" lambda_1 = %.6f, error %.1e\n", lambda, max_diff(Av, v, N));
+  free(v);
+  free(Av);
+  tridiag_dispose(&A);
 
   /* Exercise 2 */
 
