@@ -1,6 +1,6 @@
 #include "circular_buffer_queue_cpp.h"
 #include<cstdlib>
-
+#include <iostream>
 int main(int argc, char *argv[])
 {
 	if(argc!=2)
@@ -25,6 +25,7 @@ int main(int argc, char *argv[])
 		if(queue_length(q)>l_max)
 			l_max=queue_length(q);
 	}
+	std::cout << n << " " << l_max << std::endl;
 	queue_dispose(q);
 	return static_cast<int>(l_max);
 }

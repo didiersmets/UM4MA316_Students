@@ -1,0 +1,14 @@
+*.exe
+*.o
+*.obj
+*.save
+.DS_Store
+/bubble_sort.c
+/test_queue
+/test_queue_bonus
+/test_queue_cpp
+/sorting
+/src/sorting
+/src/bubble_sorting.dat
+/src/insertion_sorting.dat
+/src/merge_sorting.dat

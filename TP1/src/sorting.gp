@@ -1,14 +1,16 @@
+set title "Comparison of sorting algorithms"
 
-
-set title "three sorting algorithms"
-set xlabel "N"
-set ylabel "time taken"
+set xlabel "Array size N"
+set ylabel "Execution time (s)"
 
 set logscale x
 set logscale y
 
-plot "bubble_sorting.dat" using 1:2 with lines,\
-     "insertion_sorting.dat" using 1:2 with lines,\
-     "merge_sorting.dat" using 1:2 with lines
+set grid
+set key top left
+
+plot "bubble_sorting.dat" using 1:2 with linespoints title "Bubble sort", \
+     "insertion_sorting.dat" using 1:2 with linespoints title "Insertion sort", \
+     "merge_sorting.dat" using 1:2 with linespoints title "Merge sort"
 
 pause -1
