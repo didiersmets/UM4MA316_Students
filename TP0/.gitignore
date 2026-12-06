@@ -1,0 +1,11 @@
+build/
+*.exe
+*.o
+*.obj
+/Pascal
+/pascal
+/readfile
+/readfile.c
+/read_file
+/hello
+/sinc
