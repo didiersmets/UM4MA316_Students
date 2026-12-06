@@ -152,7 +152,7 @@ int plate_mesh2D(struct Mesh2D *m, int nx, int ny)
     if (initialize_mesh2D(m, nv, nt) != 0)
         return -1;
 
-    /* Create vertices */
+    
 
     for (int j = 0; j <= ny; j++) {
         for (int i = 0; i <= nx; i++) {
@@ -164,7 +164,7 @@ int plate_mesh2D(struct Mesh2D *m, int nx, int ny)
         }
     }
 
-    /* Create triangles */
+    
 
     int t = 0;
 
@@ -407,7 +407,7 @@ int assemble_plate(const struct Mesh2D *m,
 
         int d = vertex_neighbours(v, et, m, nbrs);
 
-        /* Diagonal entry */
+        
 
         A->val[pos] = d;
         A->col_ind[pos] = i;
@@ -416,7 +416,7 @@ int assemble_plate(const struct Mesh2D *m,
 
         b[i] = 0.0;
 
-        /* Neighbours */
+        
 
         for (int k = 0; k < d; k++) {
 
@@ -575,7 +575,7 @@ int main(void)
     print_vector("A * (1, 1, 1)", y, 3);
 
 
-    /* Free memory */
+    
 
     free(on_bdry);
 
