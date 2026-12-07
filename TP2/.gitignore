@@ -1,0 +1,9 @@
+*.exe
+*.o
+*.obj
+*.save
+.DS_Store
+/build/
+/tp2
+/ex1
+/ex2
