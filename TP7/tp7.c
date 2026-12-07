@@ -351,10 +351,26 @@ void prec_identity(const struct Tridiag *A, const double *r, double *z)
 
 /* Exercise 5. Symmetric Gauss-Seidel preconditioner: M = (D - E) D^{-1} (D - F), i.e. one
  * Gauss-Seidel sweep forwards (i = 0, ..., n-1), then one backwards (i = n-1, ..., 0). */
-void prec_sgs(const struct Tridiag *A, const double *r, double *z)
-{
+
   /* TODO: forwards, for i = 0, ..., n-1:   z[i] = (r[i] - a[i] z[i-1]) / d[i]   (no z[-1]);
    *       backwards, for i = n-2, ..., 0:  z[i] = z[i] - c[i] z[i+1] / d[i].             */
+
+void prec_sgs(const struct Tridiag *A, const double *r, double *z)
+{
+  int n = A->n;
+
+  for (int i = 0; i < n; i++) {
+    z[i] = r[i];
+
+    if (i > 0)
+      z[i] -= A->a[i] * z[i-1];
+
+    z[i] /= A->d[i];
+  }
+
+  for (int i = n-2; i >= 0; i--) {
+    z[i] -= A->c[i] * z[i+1] / A->d[i];
+  }
 }
 
 /* Exercise 5. Preconditioned conjugate gradient (Algorithm 4.5), same conventions as cg. */
@@ -364,9 +380,54 @@ void prec_sgs(const struct Tridiag *A, const double *r, double *z)
    *   z = M^{-1} r,  beta = (r,z)_new / (r,z)_old,  d = z + beta d,  k = k + 1.        */
 int pcg(const struct Tridiag *A, const double *b, double *x, Preconditioner M, double tol, int maxit)
 {
-  
+  int n = A->n;
+  int k = 0; 
 
-  return 0;
+  double *r = vec_new(n);
+  double *z = vec_new(n);
+  double *d = vec_new(n);
+  double *Ad = vec_new(n); 
+  
+  tridiag_matvec(A, x, Ad);
+  
+  for (int i = 0; i < n; i++)
+    r[i] = b[i] - Ad[i];
+
+  M(A, r, z);
+
+  for (int i = 0; i < n; i++)
+    d[i] = z[i];
+  
+  double rz = dot(r, z, n);
+  double bnorm = norm2(b, n);
+
+  while (k < maxit && norm2(r, n) > tol * bnorm) {
+    tridiag_matvec(A, d, Ad);
+    double alpha = rz / dot(d, Ad, n);
+
+    for (int i = 0; i < n; i++) {
+      x[i] += alpha * d[i];
+      r[i] -= alpha * Ad[i];
+    }
+
+    M(A, r, z);
+
+    double rz_new = dot(r, z, n);
+    double beta = rz_new / rz;
+
+    for (int i = 0; i < n; i++)
+      d[i] = z[i] + beta * d[i];
+
+    rz = rz_new;
+    k++;
+
+  }
+  free(r);
+  free(z);
+  free(d);
+  free(Ad);
+
+  return k;
 }
 
 /* Storage for Arnoldi: V contains K+1 vectors of size n, vector j starting at V + j*n;
@@ -426,15 +487,48 @@ void check_arnoldi(const struct Tridiag *A, const double *V, const double *H, in
  * basis v_0, ..., v_k of the Krylov space of A and r0, and the Hessenberg matrix H.
  * At most K steps; stops earlier if h_{j+1,j} < 1e-14 (the Krylov space is then invariant).
  * Returns the number k of steps done. */
-int arnoldi(const struct Tridiag *A, const double *r0, int K, double *V, double *H)
-{
-  /* TODO: set all entries of H to 0, and v_0 = r0 / ||r0||. For j = 0, ..., K-1:
+
+/* TODO: set all entries of H to 0, and v_0 = r0 / ||r0||. For j = 0, ..., K-1:
    *   w = A v_j, computed directly in V + (j+1)*n;
    *   for i = 0, ..., j:  h_ij = (v_i, w),  w = w - h_ij v_i;
    *   h_{j+1,j} = ||w||;  if it is < 1e-14, return j + 1;  otherwise v_{j+1} = w / h_{j+1,j}.
    * Return K.                                                                          */
-  return 0;
+int arnoldi(const struct Tridiag *A, const double *r0, int K, double *V, double *H)
+{
+  int n = A->n;
+
+  for (int i = 0; i < (K+1)*K; i++)
+    H[i] = 0.0;
+
+  double beta = norm2(r0, n);
+
+  for (int i = 0; i < n; i++)
+    V[i] = r0[i] / beta;
+
+  for (int j = 0; j < K; j++) {
+    double *w = V + (j+1)*n;
+    tridiag_matvec(A, V+j*n, w);
+
+    for (int i = 0; i <= j; i++) {
+      H[i*K+j] = dot(V+i*n, w, n);
+      
+      for (int l = 0; l < n; l++)
+        w[l] -= H[i*K+j] * V[i*n+l];
+    }
+
+    H[(j+1)*K+j] = norm2(w, n);
+
+    if (H[(j+1)*K+j] < 1e-14)
+      return j+1;
+
+    for (int l = 0; l < n; l++)
+      w[l] /= H[(j+1)*K+j];
+    
+  }
+  
+  return K;
 }
+
 
 /* Exercise 6. Restarted GMRES(K) (Algorithm 4.7), starting from x given on input. Each cycle:
  *   r = b - A x;  stop if ||r|| <= tol ||b||;  k = arnoldi(A, r, K, V, H);
@@ -442,11 +536,60 @@ int arnoldi(const struct Tridiag *A, const double *r0, int K, double *V, double 
  *   x = x + y_0 v_0 + ... + y_{k-1} v_{k-1}.
  * Returns the total number of Arnoldi steps (= matrix-vector products), or -1 if more than
  * maxmv products were needed. */
-int gmres(const struct Tridiag *A, const double *b, double *x, int K, double tol, int maxmv)
-{
+
   /* TODO: allocate V ((K+1)*n doubles), H ((K+1)*K doubles), y (K) and r (n); then loop
    * over the cycles as described above, counting the Arnoldi steps in mv. Free and return. */
-  return 0;
+
+int gmres(const struct Tridiag *A, const double *b, double *x, int K, double tol, int maxmv)
+{
+  int n = A->n;
+  int mv = 0;
+
+  double *V = vec_new((K+1)*n);
+  double *H = vec_new((K+1)*K);
+  double *y = vec_new(K);
+  double *r = vec_new(n);
+  
+  double bnorm = norm2(b, n);
+
+  while (1) {
+    tridiag_matvec(A, x, r);
+    for (int i = 0; i < n; i++)
+      r[i] = b[i] - r[i];
+
+    double beta = norm2(r, n);
+
+    if (beta <= tol * bnorm)
+      break;
+
+    if (mv >= maxmv) {
+      mv = -1;
+      break;
+    }
+
+    int k = arnoldi(A, r, K, V, H);
+
+        mv += k;
+
+    if (mv > maxmv) {
+      mv = -1;
+      break;
+    }
+
+    least_squares_hessenberg(H, K, k, beta, y);
+
+    for (int j = 0; j < k; j++) {
+      for (int i = 0; i < n; i++)
+        x[i] += y[j] * V[j*n+i];
+    }
+  }
+
+    free(V);
+    free(H);
+    free(y);
+    free(r);
+
+    return mv;
 }
 
 /* ======================================================================================
@@ -556,9 +699,46 @@ int main(void)
 
   /* Exercise 5 */
 
+  {
+  printf(" %5s %8s %6s %8s %10s\n", "N", "GS", "CG", "PCG-SGS", "error");
+  for (int N = 25; N <= 400; N = 2 * N) {
+    struct Tridiag A;
+    tridiag_initialize(&A, N); laplacian_1d(&A);
+    double *b = vec_new(N), *u = vec_new(N), *x = vec_new(N);
+    ramp_rhs(N, b, u); /* source f(x) = x */
+    int kg = sor(&A, b, x, 1.0, 1e-8, 1000000);
+    vec_zero(x, N);
+    int kc = cg(&A, b, x, 1e-8, 10 * N);
+    vec_zero(x, N);
+    int ks = pcg(&A, b, x, prec_sgs, 1e-8, 10 * N);
+    printf(" %5d %8d %6d %8d %10.1e\n", N, kg, kc, ks, max_diff(x, u, N));
+    free(b); free(u); free(x); tridiag_dispose(&A);
+  }
+  }
+
 
 
   /* Exercise 6 */
 
+  {
+    int N = 200;
+    int Ks[4] = {5, 10, 20, 200};
+    struct Tridiag A;
+    tridiag_initialize(&A, N);
+    convection_diffusion_1d(&A, 10.0);
+    double *b = vec_new(N);
+    double *x = vec_new(N);
+    model_rhs(N, b, NULL);
+    int k = cg(&A, b, x, 1e-8, 2000);
+    printf(" CG: %5d iterations, residual %.1e\n", k, rel_residual(&A, b, x));
+    for (int q = 0; q < 4; q++) {
+        vec_zero(x, N);
+        int mv = gmres(&A, b, x, Ks[q], 1e-8, 100000);
+        printf(" GMRES(%3d): %4d products\n", Ks[q], mv);
+    }
+    free(b);
+    free(x);
+    tridiag_dispose(&A);
+  }
   return 0;
 }
