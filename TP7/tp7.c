@@ -276,7 +276,42 @@ int cg(const struct Tridiag *A, const double *b, double *x, double tol, int maxi
    *   Ap = A p,  alpha = (r,r) / (p,Ap),  x = x + alpha p,  r = r - alpha Ap,
    *   beta = (r_new, r_new) / (r_old, r_old),  p = r + beta p,  k = k + 1.
    * Keep (r,r) in a variable, to compute it only once per iteration. Free and return k. */
-  return 0;
+
+  int n = A->n;
+  double *r = vec_new(n);
+  double *p = vec_new(n);
+  double *Ap = vec_new(n);
+
+  tridiag_matvec(A, x, Ap);
+  for(int i=0; i < n; i++) {
+    r[i] = b[i] -Ap[i];
+    p[i] = r[i];
+  }
+
+  double rr = dot(r,r, n);
+  double nb = norm2(b, n);
+  int k = 0;
+
+  while (k < maxit && sqrt(rr) > tol * nb) {
+    tridiag_matvec(A, p, Ap);
+    double alpha = rr / dot(p, Ap, n);
+
+    for (int i = 0; i < n; i++) {
+      x[i] += alpha * p[i];
+      r[i] -= alpha * Ap[i];
+    }
+
+    double rr_new = dot(r, r, n);
+    double beta = rr_new / rr;
+    rr = rr_new;
+
+    for (int i = 0; i < n; i++) {
+      p[i] = r[i] + beta * p[i];
+    }
+    k++;
+  }
+  free(r); free(p); free(Ap);
+  return k;
 }
 
 /* A preconditioner computes z = M^{-1} r. */
@@ -418,8 +453,80 @@ int main(void)
   free(b); free(u); free(x); tridiag_dispose(&A);
 
   /* Exercise 3 */
+  /* Q1: G has valeurs propres cos(j pi h) so ho_J = cos(pi h) and e(k+1) = G e(k) 
+  * e(k) = sum c_j cos^k(j pi h) v_j, and j=1/j=N are dominent -> factor ~rho_J by iteration
+  * Q2: the residuals follow rho_J^k et rho_J^{2k} ; rho_GS = rho_J^2, donc Gauss-Seidel makes 2x less iterations
+  * so x4 when N double, soit k ~ cond2(A)/2 * |ln eps| (proportionnel au conditionnement)
+  * Q3: minimum omega: 1.74-1.75 = omega_opt = 2/(1+sin(pi h)), rho = 0.74 against 0.978 for GS ; 
+  * omega_opt est rarely known because depends on rho_J(spectre A)*/
+  {
+  int N = 20;
+  struct Tridiag A;
+  tridiag_initialize(&A, N); laplacian_1d(&A);
+  double *b = vec_new(N), *xj = vec_new(N), *xs = vec_new(N);
+  model_rhs(N, b, NULL);
+  double rho = cos(PI / (N + 1)); /* rho_J */
+  double k[1000], rj[1000], pj[1000], rs[1000], ps[1000];
+  for (int i = 0; i < 1000; i++) {
+  k[i] = i;
+  rj[i] = rel_residual(&A, b, xj); pj[i] = pow(rho, i);
+  rs[i] = rel_residual(&A, b, xs); ps[i] = pow(rho, 2 * i);
+  jacobi(&A, b, xj, 0.0, 1); /* one Jacobi iteration */
+  sor(&A, b, xs, 1.0, 0.0, 1); /* one Gauss-Seidel iteration */
+  }
+  double *y[4] = {rj, pj, rs, ps};
+  plot(1000, k, 4, y, "Jacobi,rho_J^k,Gauss-Seidel,rho_J^{2k}", 1);
+  double om[199], res[199], rh[199];
+  for (int q = 0; q < 199; q++) {
+  om[q] = 0.01 * (q + 1); /* omega = 0.01, ..., 1.99 */
+  vec_zero(xs, N);
+  sor(&A, b, xs, om[q], 0.0, 100); /* 100 SOR iterations */
+  res[q] = rel_residual(&A, b, xs);
+  rh[q] = pow(sor_rho(N, om[q]), 100);
+  }
+  double *z[2] = {res, rh};
+  plot(199, om, 2, z, "residual after 100 iterations,rho(omega)^{100}", 1);
+  free(b); free(xj); free(xs); tridiag_dispose(&A);
+  }
+
 
   /* Exercise 4 */
+  {
+  int N = 6;
+  struct Tridiag A;
+  tridiag_initialize(&A, N); laplacian_1d(&A);
+  double *b = vec_new(N), *x = vec_new(N);
+  for (int i = 0; i < N; i++) b[i] = i + 1; /* b = (1, 2, ..., 6) */
+  for (int k = 0; k <= N; k++) {
+  vec_zero(x, N);
+  cg(&A, b, x, 0.0, k); /* k iterations from x = 0 */
+  printf(" k = %d: residual %.1e\n", k, rel_residual(&A, b, x));
+  }
+  free(b); free(x); tridiag_dispose(&A);
+  }
+  /*the residual is almost 0 after 6 iterations because we are in R^6 and CG builds A-orthogonal directions
+  *CG minimizes the error in norm A not norm2(r)*/
+
+  printf(" %5s %8s %6s %6s %10s\n", "N", "Jacobi", "SOR", "CG", "CG error");
+  for (int N = 25; N <= 200; N = 2 * N) {
+  struct Tridiag A;
+  tridiag_initialize(&A, N); laplacian_1d(&A);
+  double *b = vec_new(N), *u = vec_new(N), *x = vec_new(N);
+  model_rhs(N, b, u);
+  double omega = 2.0 / (1.0 + sin(PI / (N + 1)));
+  int kj = jacobi(&A, b, x, 1e-8, 1000000);
+  vec_zero(x, N);
+  int ks = sor(&A, b, x, omega, 1e-8, 1000000);
+  vec_zero(x, N);
+  int kc = cg(&A, b, x, 1e-8, 10 * N);
+  printf(" %5d %8d %6d %6d %10.1e\n", N, kj, ks, kc, max_diff(x, u, N));
+  free(b); free(u); free(x); tridiag_dispose(&A);
+  }
+  /*
+  when N doubles : JAcobi x4, SOR x2, CG x2
+  cond2(A) is of order N^2 (x4)
+  CG converges in O(n) iterations like SOR(w_opt), 7 times less iterations(100 vs 745)
+  advantage : CG doesnt need a parameter*/
 
   /* Exercise 5 */
 
