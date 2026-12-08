@@ -243,10 +243,28 @@ int jacobi(const struct Tridiag *A, const double *b, double *x, double tol, int 
  * conventions as jacobi. */
 int sor(const struct Tridiag *A, const double *b, double *x, double omega, double tol, int maxit)
 {
-  /* TODO: as in jacobi, but update x[i] directly in x (no auxiliary array):
-   *         gs = (b[i] - a[i] x[i-1] - c[i] x[i+1]) / d[i],
-   *         x[i] = (1 - omega) x[i] + omega gs.                                         */
-  return 0;
+
+  int k = 0;
+  int n = A -> n;
+  double *a = A -> a;
+  double *c = A -> c;
+  double *d = A -> d;
+
+  while(k++ < maxit && rel_residual(A, b, x) > tol) {
+    
+    double gs = (b[0] - c[0] * x[1]) / d[0];
+    x[0] = (1 - omega) * x[0] + omega * gs;
+
+    for(int i = 1; i < n - 1; i++) {
+      gs = (b[i] - a[i] * x[i-1] - c[i] * x[i+1]) / d[i];
+      x[i] = (1 - omega) * x[i] + omega * gs;
+    }
+
+    gs = (b[n - 1] - a[n - 1] * x[n - 2]) / d[n - 1];
+    x[n - 1] = (1 - omega) * x[n - 1] + omega * gs;
+  }
+
+  return k;
 }
 
 /* ======================================================================================
