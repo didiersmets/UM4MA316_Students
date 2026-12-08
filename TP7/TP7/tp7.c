@@ -328,8 +328,16 @@ void prec_identity(const struct Tridiag *A, const double *r, double *z)
  * Gauss-Seidel sweep forwards (i = 0, ..., n-1), then one backwards (i = n-1, ..., 0). */
 void prec_sgs(const struct Tridiag *A, const double *r, double *z)
 {
-  /* TODO: forwards, for i = 0, ..., n-1:   z[i] = (r[i] - a[i] z[i-1]) / d[i]   (no z[-1]);
-   *       backwards, for i = n-2, ..., 0:  z[i] = z[i] - c[i] z[i+1] / d[i].             */
+  int n = A -> n;
+  double *d = A -> d;
+  double *a = A -> a;
+  double *c = A -> c;
+
+  z[0] = r[0] / d[0];
+  for(int i = 1; i < n; i++)  z[i] = (r[i] - a[i] * z[i-1]) / d[i];
+
+  // edge case i = n - 1 we just have z[i] = z[i]
+  for(int i = n - 2; i >= 0; i--) z[i] = z[i] - c[i] * z[i+1] / d[i];
 }
 
 /* Exercise 5. Preconditioned conjugate gradient (Algorithm 4.5), same conventions as cg. */
@@ -571,7 +579,7 @@ int main(void)
     }
   }
 
-  printf("--------------\nexcercise 5:\n--------------\n");
+  printf("--------------\nexcercise 5.test:\n--------------\n");
   {
     // pcg test with prec_identity
     int N = 6;
@@ -587,8 +595,25 @@ int main(void)
       printf(" k = %d: residual %.1e\n", k, rel_residual(&A, b, x));
     }
     free(b); free(x); tridiag_dispose(&A);
+  }
 
-
+  printf("--------------\nexcercise 5.3:\n--------------\n");
+  {
+    printf(" %5s %8s %6s %8s %10s\n", "N", "GS", "CG", "PCG-SGS", "error");
+    for (int N = 25; N <= 400; N = 2 * N) {
+      struct Tridiag A;
+      tridiag_initialize(&A, N); laplacian_1d(&A);
+      double *b = vec_new(N), *u = vec_new(N), *x = vec_new(N);
+      ramp_rhs(N, b, u);
+      /* source f(x) = x */
+      int kg = sor(&A, b, x, 1.0, 1e-8, 1000000);
+      vec_zero(x, N);
+      int kc = cg(&A, b, x, 1e-8, 10 * N);
+      vec_zero(x, N);
+      int ks = pcg(&A, b, x, prec_sgs, 1e-8, 10 * N);
+      printf(" %5d %8d %6d %8d %10.1e\n", N, kg, kc, ks, max_diff(x, u, N));
+      free(b); free(u); free(x); tridiag_dispose(&A);
+    }
   }
 
   /* Exercise 6 */
