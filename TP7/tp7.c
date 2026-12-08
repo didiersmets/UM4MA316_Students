@@ -148,8 +148,11 @@ void plot(int n, const double *x, int m, double *y[], const char *titles, int lo
     }
     return;
   }
+  static int plot_id = 0;
   fflush(stdout);
-  FILE *gp = popen("gnuplot -p", "w");
+  FILE *gp = popen("gnuplot", "w");
+  fprintf(gp, "set terminal pngcairo size 800,600\n");
+  fprintf(gp, "set output 'plot_%d.png'\n", ++plot_id);
   if (logy) fprintf(gp, "set logscale y\n");
   fprintf(gp, "plot");
   for (int j = 0; j < m; j++) {
@@ -219,22 +222,23 @@ int jacobi(const struct Tridiag *A, const double *b, double *x, double tol, int 
    * Free xn and return k.                                                              */
   int n = A->n;
   
-   double *xn = vec_new(n);
+  double *xn = vec_new(n);
 
-   xn[0] = x[0];
+  int k = 0;
+  while(k < maxit && rel_residual(A,b,x) > tol){
+    // update each vector x entry
+    for (int i = 0; i < n; i++){
+      // isolate first and last iterate
+      double left = (i > 0) ? A->a[i] * x[i-1] : 0.0;
+      double right = (i < n-1) ? A->c[i] * x[i+1] : 0.0;
 
-   int k = 1;
-   while(k < maxit && rel_residual(A,b,x) > tol){
-    for (int i = 0; i < n; n++{
-      xn[i] = (b[i] - A->a[i] x[i-1] - c[i] * x[i+1]) / d[k];
-
+      xn[i] = (b[i] - left - right)/ A->d[i];
     }
-    
-
+    memcpy(x,xn,n * sizeof(double));
     k++;
-   }
-
-  return 0;
+  }
+  free(xn);
+  return k;
 }
 
 /* Exercise 2. SOR method with parameter omega (omega = 1: Gauss-Seidel), in place. Same
@@ -244,7 +248,24 @@ int sor(const struct Tridiag *A, const double *b, double *x, double omega, doubl
   /* TODO: as in jacobi, but update x[i] directly in x (no auxiliary array):
    *         gs = (b[i] - a[i] x[i-1] - c[i] x[i+1]) / d[i],
    *         x[i] = (1 - omega) x[i] + omega gs.                                         */
-  return 0;
+  int n = A->n;
+  
+
+  int k = 0;
+  while(k < maxit && rel_residual(A,b,x) > tol){
+    // update each vector x entry
+    for (int i = 0; i < n; i++){
+      // isolate first and last iterate
+      double left = (i > 0) ? A->a[i] * x[i-1] : 0.0;
+      double right = (i < n-1) ? A->c[i] * x[i+1] : 0.0;
+
+      double gs = (b[i] - left - right) / A->d[i];
+
+      x[i] = (1 - omega) * x[i] + omega * gs;
+    }
+    k++;
+  }
+  return k;
 }
 
 /* ======================================================================================
@@ -378,6 +399,8 @@ int gmres(const struct Tridiag *A, const double *b, double *x, int K, double tol
 int main(void)
 {
   /* Exercise 1 */
+  printf("--- EXERCISE 1 ----\n");
+
   int N = 50;
   double h = 1.0 / (N + 1), lambda = 2.0 - 2.0 * cos(PI * h);
   struct Tridiag A;
@@ -390,10 +413,53 @@ int main(void)
   free(v); free(Av); tridiag_dispose(&A);
 
   /* Exercise 2 */
+  printf("--- EXERCISE 2 ----\n");
 
-  
+  int N2 = 10;
+  struct Tridiag A2;
+  tridiag_initialize(&A2, N2); laplacian_1d(&A2);
+  double *b = vec_new(N2), *u = vec_new(N2), *x = vec_new(N2);
+  model_rhs(N2, b, u); /* right-hand side b, exact solution u */
+  int k = jacobi(&A2, b, x, 1e-8, 100000);
+  printf(" Jacobi: %4d iterations, error %.1e\n", k, max_diff(x, u, N2));
+  vec_zero(x, N2);
+  k = sor(&A2, b, x, 1.0, 1e-8, 100000);
+  printf(" Gauss-Seidel: %4d iterations, error %.1e\n", k, max_diff(x, u, N2));
+  free(b); free(u); free(x); tridiag_dispose(&A2);
 
   /* Exercise 3 */
+  printf("--- EXERCISE 3 ----\n");
+
+  {
+    int N = 20;
+    struct Tridiag A;
+    tridiag_initialize(&A, N); laplacian_1d(&A);
+    double *b = vec_new(N), *xj = vec_new(N), *xs = vec_new(N);
+    model_rhs(N, b, NULL);
+    double rho = cos(PI / (N + 1)); double k[1000], rj[1000], pj[1000], rs[1000], ps[1000];
+    for (int i = 0; i < 1000; i++) {
+    k[i] = i;
+    rj[i] = rel_residual(&A, b, xj); pj[i] = pow(rho, i);
+    rs[i] = rel_residual(&A, b, xs); ps[i] = pow(rho, 2 * i);
+    jacobi(&A, b, xj, 0.0, 1); sor(&A, b, xs, 1.0, 0.0, 1); /* rho_J */
+    /* one Jacobi iteration */
+    /* one Gauss-Seidel iteration */
+    }
+    double *y[4] = {rj, pj, rs, ps};
+    plot(1000, k, 4, y, "Jacobi,rho_J^k,Gauss-Seidel,rho_J^{2k}", 1);
+    double om[199], res[199], rh[199];
+    for (int q = 0; q < 199; q++) {
+      om[q] = 0.01 * (q + 1); vec_zero(xs, N);
+      sor(&A, b, xs, om[q], 0.0, 100); res[q] = rel_residual(&A, b, xs);
+      rh[q] = pow(sor_rho(N, om[q]), 100);
+      /* omega = 0.01, ..., 1.99 */
+      /* 100 SOR iterations */
+    }
+    double *z[2] = {res, rh};
+    plot(199, om, 2, z, "residual after 100 iterations,rho(omega)^{100}", 1);
+    free(b); free(xj); free(xs); tridiag_dispose(&A);
+    printf("exercise 3 executed\n");
+  }
 
   /* Exercise 4 */
 
