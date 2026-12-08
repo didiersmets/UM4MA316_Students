@@ -1,25 +1,19 @@
 #include "hash_tables.h"
 int edge_pos_in_tri (int v1, int v2, struct Triangle t) {
-	if (v1==t.x && v2==t.y){
-		return 0;
-	}else if (v1==t.y && v2==t.z){
-		return 1;
-	}else if (v1==t.z && vé==t.x){
-		return 2;
+	for (int j = 0; j<3; j++){
+		if(t.idx[j] == v1 && t.idx[j+1%3]==v2){
+			return j;
+		}
 	}
 	return -1;
 }
 
 int tris_are_neighbors (int tri1, int tri2, const struct Mesh *m){
-	int v0 = edge_pos_in_tri(tri2.y, tri2.x, tri1);
-	int v1 = edge_pos_in_tri(tri2.z, tri2.y, tri1);
-	int v2 = edge_pos_in_tri(tri2.x, tri2.z, tri1);
-	if (v0!=-1){
-		return v0;
-	}else if (v1!=-1){
-		return v1;
+	for(int i = 0; i<3; i++){
+		int pos = edge_pos_in_tri(tri2.idx[(i+1)%3], tri2.idx[i%3], tri1);
+		if (pos!=-1) return pos;
 	}
-	return v2;
+	return -1;
 }
 
 int *build_adjacency_table1(const struct Mesh *m){
@@ -43,42 +37,48 @@ struct Edge {
 };
 
 struct HashTable *build_edge_table1(const struct Mesh *m){
-	struct HashTable *h = hash_table_init(m->ntri, sizeof(struct Edge), sizeof(int));
-	h->data = malloc(m->ntri*sizeof(int));
+	struct HashTable *ht = hash_table_init(6*(size_t)m->ntri+1, sizeof(struct Edge), sizeof(int));
+	if (!ht) return NULL;
 	for (int i=0; i<m->ntri; i++){
-		h->data = i;
-		h->data +=1;
-	}
-	
-	struct Edge e;
-	for (int i=0; i<m->ntri; i++){
+		struct Triangle t = m->triangles[i];
 		for (int j=0; j<3; j++){
-			e.v1 = m->tri[i][j];
-			e.v2 = m->tri[i][(j+1)mod3];
-			hash_table_insert(h, e, i);
+			struct Edge e;
+			memset(&e, 0, sizeof e);
+			e.v1 = t.idx[j];
+			e.v2 = t.idx[(j+1)%3];
+			hash_table_insert(ht, &e, &i);
 		}
 	}
 
-	return h;
+	return ht;
 }
 
 
 int *build_adjacency_table2(const struct Mesh *m){
 	int *adj = malloc(3*m->ntri*sizeof(int));
+	if (!adj) return NULL;
 	for (int i=0; i<3*m->ntri; i++){
 		adj[i] = -1;
 	}
 
-	struct HashTable *h = build_edge_table1(m); 
+	struct HashTable *ht = build_edge_table1(m); 
+	if (!ht) {
+		free(adj);
+		return NULL;
+	}
 
-	struct Edge e;
 	for (int i=0; i<m->ntri; i++){
+		struct Triangle t = m->triangles[i];
 		for (int j=0; j<3; j++){
-			e.v1 = m->tri[i][(j+1)mod3];
-			e.v2 = m->tri[i][j];
-			void res = hash_table_find(h, e);
-			if (res!=NULL){
-				adj[3*i+j] = res;
+			struct Edge e;
+			memset(&e; 0; sizeof e);
+			e.v1 = t.idx[(j+1)%3];
+			e.v2 = t.idx[j];
+			void *res = hash_table_find(ht,&e);
+			if (res){
+				int neighbor;
+				memcpy(&neighbor, res, sizeof neighbor);
+				adj[3*i+j] = neighbor;
 			}
 		}
 	}
@@ -93,27 +93,100 @@ struct EdgeTable {
 	int *next;
 }
 
+void edge_table_initialize(struct EdgeTable *et, int nvert, int ntri){
+	et->head = malloc((size_t)nvert*sizeof *et->head);
+	et->next = malloc((size_t)ntri*sizeof *et->next);
 
+	if(!et->head||!et->next){
+		free(et->head);
+		free(et->next);
 
+		et->head = NULL;
+		et->next = NULL;
 
+		return;
+	}
 
+	for (int i = 0; i<nvert; i++){
+		et->head[i] = -1;
+	}
 
+	for (int i = 0; i<3*ntri; i++){
+		et->next[i] = -1;
+	}
+}
 
+void edge_table_dispose(struct EdgeTable *et){
+	free(et->head);
+	free(et->next);
 
+	et->head = NULL;
+	et->next = NULL;
+}
 
+void edge_table_insert(int v1, int edge_code, struct EdgeTable *et){
+	et->next[edge_code]=et->head[v1];
+	et->head[v1]=edge_code;
+}
 
+int edge_table_find(int v1, int v2, const struct EdgeTable *et, const struct Mesh *m){
+	for(int code = et->head[v1]; code!=-1; code=et->next[code]){
+		int i = code/3;
+		int j = code%3;
 
+		if(m->triangles[i].idx[(j+1)%3]==v2) return code;
+	}
+	return -1;
+}
 
+struct EdgeTable *build_edge_table3(const struct Mesh *m){
+	struct EdgeTable *et = malloc(sizeof *et);
 
+	if(!et) return NULL;
 
+	edge_table_initialize(et, m->nvert, m->ntri);
 
+	if(!et->head||!et->next){
+		free(et);
+		return NULL;
+	}
 
+	for(int i = 0; i<m->ntri; i++){
+		for(int j = 0; j<3; j++){
+			edge_table_insert(m->triangles[i].idx[j], 3*i+j; et);
+		}
+	}
+	return et;
+}
 
+int *build_adjacency_table3(const struct Mesh *m){
+	int *adj = malloc(3*m->ntri*sizeof(int));
+        if (!adj) return NULL;
+        for (int i=0; i<3*m->ntri; i++){
+                adj[i] = -1;
+        }
 
+	struct EdgeTable *et = build_edge_table3(m);
 
+	if(!et){
+		free(adj);
+		return NULL;
+	}
 
+	for(int i = 0; i<m->ntri; i++){
+		struct Triangle t = m->triangles[i];
+		for (int j = 0; j<3; j++){
+			int code = edge_table_find(t.idx[(j+1)%3], t.idx[j], m);
 
-
+			if (code!=-1){
+				adj[3*i+j] = code/3;
+			}
+		}
+	}
+	edge_table_dispose(et);
+	free(et);
+	return adj;
+}
 
 
 
