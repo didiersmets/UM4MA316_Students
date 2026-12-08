@@ -291,7 +291,7 @@ int sor(const struct Tridiag *A, const double *b, double *x, double omega, doubl
  * ||r|| <= tol ||b||, or after maxit iterations. Returns the number of iterations.   */
 
   /* TODO: allocate r, p, Ap with vec_new; r = p = b - A x; then, while k < maxit and
-   * ||r|| > tol ||b||:
+   * ||r|| > tol ||b||: 
    *   Ap = A p,  alpha = (r,r) / (p,Ap),  x = x + alpha p,  r = r - alpha Ap,
    *   beta = (r_new, r_new) / (r_old, r_old),  p = r + beta p,  k = k + 1.
    * Keep (r,r) in a variable, to compute it only once per iteration. Free and return k. */

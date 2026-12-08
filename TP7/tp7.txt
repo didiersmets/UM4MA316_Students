@@ -14,3 +14,4 @@ Ex4
 
 as said in Theorem 4.13 : the algorithm stops after d iterations with the exact solution
 here, d = 6
+
