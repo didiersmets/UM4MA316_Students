@@ -143,14 +143,16 @@ double g(double x, double y)
  * Returns 0 on success, -1 otherwise. */
 int plate_mesh2D(struct Mesh2D *m, int nx, int ny)
 {
-  if (nx <= 0 || ny <= 0)
+  if (nx <= 0 || ny <= 0) {
     return -1;
+  }
 
     int nv = (nx + 1)*(ny + 1);
     int nt = 2*nx*ny;
 
-    if (initalize_mesh2D(m, nv, nt) != 0) 
+    if (initialize_mesh2D(m, nv, nt) != 0) {
     return -1;
+    }
 
     for (int j = 0; j <= ny; j++) {
         for (int i = 0; i <= nx;i++) {
@@ -263,7 +265,7 @@ int vertex_neighbours(int v, const struct EdgeTable *et, const struct Mesh2D *m,
 
         found = 0;
 
-        for (int k = ; k < d; k++) {
+        for (int k = 0; k < d; k++) {
             if (nbrs[k] == w2) {
                 found = 1;
                 break;
@@ -328,16 +330,42 @@ void csr_print(const struct CSRMatrix *A)
  * the interior vertices are numbered 0, 1, ..., N-1 in increasing order. Returns N. */
 int number_unknowns(const int *on_bdry, int nv, int *num)
 {
-  /* TODO */
-  return 0;
+  int N = 0;
+
+  for (int v = 0; v < nv; v++) {
+
+    if (on_bdry[v]) {
+      num[v] = -1;
+    } else {
+      num[v] = N++;
+    }
+  }
+  return N;
 }
 
 /* Number of nonzero entries of A: for each interior vertex, 1 (diagonal) plus the number
  * of its interior neighbours. */
 int count_nonzeros(const struct Mesh2D *m, const struct EdgeTable *et, const int *num)
 {
-  /* TODO */
-  return 0;
+  int nnz = 0;
+  int nbrs[MAX_NBRS];
+
+  for (int v = 0; v < m->nv; v++) {
+
+    if (num[v] != -1) {
+      int d = vertex_neighbours(v, et, m, nbrs);
+      nnz++;
+
+      for (int k = 0; k <d; k++) {
+        int w = nbrs[k];
+
+        if (num[w] != -1) {
+          nnz++;
+        }
+      }
+    }
+  }
+  return nnz;
 }
 
 /* Builds A (with csr_initialize) and fills b (allocated by the caller, size N).
@@ -349,13 +377,43 @@ int count_nonzeros(const struct Mesh2D *m, const struct EdgeTable *et, const int
 int assemble_plate(const struct Mesh2D *m, const struct EdgeTable *et, const int *num, int N,
                    struct CSRMatrix *A, double *b)
 {
-  /* TODO: 1) call csr_initialize with n = N and nnz = count_nonzeros(m, et, num),
-   *       2) set A->row_ptr[0] = 0 and int pos = 0 (next free position in val, col_ind),
-   *       3) loop over the vertices; for each interior vertex v, with i = num[v]:
-   *          write the diagonal entry, then the entries of the interior neighbours,
-   *          set b[i] = 0 and add g(w) for each boundary neighbour w,
-   *          and set A->row_ptr[i+1] = pos at the end of the row.                       */
-  return -1;
+  int nnz = count_nonzeros(m, et, num);
+
+  if (csr_initialize(A, N, nnz) != 0) {
+    return -1;
+  }
+
+  A->row_ptr[0] = 0;
+  int pos = 0;
+  int nbrs[MAX_NBRS];
+
+  for (int v = 0; v < m->nv; v++) {
+
+    if (num[v] != -1) {
+      int i = num[v];
+      int d = vertex_neighbours(v, et, m, nbrs);
+
+      A->val[pos] = d;
+      A->col_ind[pos] = i;
+      pos++;
+
+      b[i] = 0;
+
+      for (int k = 0; k < d; k++) {
+        int w = nbrs[k];
+
+        if (num[w] != -1) {
+          A->val[pos] = -1;
+          A->col_ind[pos] = num[w];
+          pos++;
+        } else {
+          b[i] += g(m->vert[w].x, m->vert[w].y);
+        }
+      }
+      A->row_ptr[i+1] = pos;
+    }
+  }
+  return 0;
 }
 
 /* ======================================================================================
@@ -365,7 +423,13 @@ int assemble_plate(const struct Mesh2D *m, const struct EdgeTable *et, const int
 /* y must have room for A->n values. */
 void csr_matvec(const struct CSRMatrix *A, const double *x, double *y)
 {
-  /* TODO */
+  for (int i = 0; i < A->n; i++) {
+    y[i] = 0;
+
+    for (int k = A->row_ptr[i]; k < A->row_ptr[i+1]; k++) {
+      y[i] += A->val[k]*x[A->col_ind[k]];
+    }
+  }
 }
 
 /* ======================================================================================
@@ -430,12 +494,31 @@ void print_vector(const char *name, const double *x, int n)
 int main(void)
 {
   /* Exercise 1 */
+  struct Mesh2D m;
+  plate_mesh2D(&m, 4, 2);
+  print_mesh(&m);
 
   /* Exercise 2 */
+  struct EdgeTable et = build_edge_table(&m);
+  int *on_bdry = boundary_vertices(&m, &et);
+  print_neighbours(&m, &et, on_bdry);
 
   /* Exercise 3 */
+  int num[15];
+  int N = number_unknowns(on_bdry, m.nv, num);
+  print_numbering(num, m.nv);
+  printf(" N = %d, nnz = %d\n", N, count_nonzeros(&m, &et, num));
+  struct CSRMatrix A;
+  double b[3];
+  assemble_plate(&m, &et, num, N, &A, b);
+  print_system(&A, b);
 
   /* Exercise 4 */
+  double ones[3] = {1, 1, 1}, y[3];
+  csr_matvec(&A, ones, y);
+  print_vector("A * (1, 1, 1)", y, 3);
+
+  free(on_bdry); csr_dispose(&A); dispose_edge_table(&et); dispose_mesh2D(&m);
 
   return 0;
 }
