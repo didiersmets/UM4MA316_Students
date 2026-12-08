@@ -1,0 +1,10 @@
+
+
+Ex3
+
+plot 1 : 
+using this logarithmic grid, the curves are nearly parallel to the theoretical ones
+
+plot 2 :
+the minimum is, approximately, at 1.75
+wopt  = 2 / (1+ sin(pi*h)) = 1.74 approx
