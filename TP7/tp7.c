@@ -288,7 +288,7 @@ int sor(const struct Tridiag *A, const double *b, double *x, double omega, doubl
  * ====================================================================================== */
 
 /* Exercise 4. Conjugate gradient (Algorithm 4.3), starting from x given on input. Stops when
- * ||r|| <= tol ||b||, or after maxit iterations. Returns the number of iterations. */
+ * ||r|| <= tol ||b||, or after maxit iterations. Returns the number of iterations.   */
 
   /* TODO: allocate r, p, Ap with vec_new; r = p = b - A x; then, while k < maxit and
    * ||r|| > tol ||b||:
@@ -338,7 +338,7 @@ int cg(const struct Tridiag *A, const double *b, double *x, double tol, int maxi
   free(p);
   free(Ap);
   return k;
-}
+} 
 
 /* A preconditioner computes z = M^{-1} r. */
 typedef void (*Preconditioner)(const struct Tridiag *A, const double *r, double *z);

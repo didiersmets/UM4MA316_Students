@@ -8,3 +8,9 @@ using this logarithmic grid, the curves are nearly parallel to the theoretical o
 plot 2 :
 the minimum is, approximately, at 1.75
 wopt  = 2 / (1+ sin(pi*h)) = 1.74 approx
+
+
+Ex4
+
+as said in Theorem 4.13 : the algorithm stops after d iterations with the exact solution
+here, d = 6
