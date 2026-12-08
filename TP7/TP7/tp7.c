@@ -336,11 +336,48 @@ void prec_sgs(const struct Tridiag *A, const double *r, double *z)
 int pcg(const struct Tridiag *A, const double *b, double *x, Preconditioner M, double tol,
         int maxit)
 {
-  /* TODO: copy cg and add z = M^{-1} r, computed by M(A, r, z):
-   *   r = b - A x,  z = M^{-1} r,  d = z;  while k < maxit and ||r|| > tol ||b||:
-   *   Ad = A d,  alpha = (r,z) / (d,Ad),  x = x + alpha d,  r = r - alpha Ad,
-   *   z = M^{-1} r,  beta = (r,z)_new / (r,z)_old,  d = z + beta d,  k = k + 1.        */
-  return 0;
+  int n = A -> n;
+
+  double *Ad = vec_new(n);
+
+  // saving A * x in Ad to avoid allocating a new vector
+  tridiag_matvec(A, x, Ad);
+
+  double *r = vec_new(n);
+  for(int i = 0; i < n; i++) r[i] = b[i] - Ad[i];
+
+  // computing z
+  double *z = vec_new(n);
+  M(A, r, z);
+
+  double *d = vec_new(n);
+  for(int i = 0; i < n; i++) d[i] = z[i];
+
+  int k = 0;
+  while(k++ < maxit && norm2(r, n) > tol * norm2(b, n)) {
+    // Ad = A * d
+    tridiag_matvec(A, d, Ad);
+
+    double rzInnerProd = dot(r, z, n);
+
+    double alpha = rzInnerProd / dot(d, Ad, n);
+    for(int i = 0; i < n; i++) {
+      x[i] += alpha * d[i];
+      r[i] -= alpha * Ad[i];
+    }
+
+    M(A, r, z);
+
+    double beta = dot(r, z, n) / rzInnerProd;
+    for(int i = 0; i < n; i++) d[i] = z[i] + beta * d[i];
+  }
+
+  free(Ad);
+  free(r);
+  free(z);
+  free(d);
+
+  return --k;
 }
 
 /* Storage for Arnoldi: V contains K+1 vectors of size n, vector j starting at V + j*n;
@@ -534,7 +571,25 @@ int main(void)
     }
   }
 
-  /* Exercise 5 */
+  printf("--------------\nexcercise 5:\n--------------\n");
+  {
+    // pcg test with prec_identity
+    int N = 6;
+    struct Tridiag A;
+    tridiag_initialize(&A, N); laplacian_1d(&A);
+    double *b = vec_new(N), *x = vec_new(N);
+    for (int i = 0; i < N; i++) b[i] = i + 1;
+    /* b = (1, 2, ..., 6) */
+    for (int k = 0; k <= N; k++) {
+      vec_zero(x, N);
+      pcg(&A, b, x, prec_identity, 0.0, k);
+      /* k iterations from x = 0 */
+      printf(" k = %d: residual %.1e\n", k, rel_residual(&A, b, x));
+    }
+    free(b); free(x); tridiag_dispose(&A);
+
+
+  }
 
   /* Exercise 6 */
 
