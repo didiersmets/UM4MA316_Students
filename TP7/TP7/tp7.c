@@ -446,13 +446,35 @@ void check_arnoldi(const struct Tridiag *A, const double *V, const double *H, in
  * At most K steps; stops earlier if h_{j+1,j} < 1e-14 (the Krylov space is then invariant).
  * Returns the number k of steps done. */
 int arnoldi(const struct Tridiag *A, const double *r0, int K, double *V, double *H)
-{
-  /* TODO: set all entries of H to 0, and v_0 = r0 / ||r0||. For j = 0, ..., K-1:
-   *   w = A v_j, computed directly in V + (j+1)*n;
-   *   for i = 0, ..., j:  h_ij = (v_i, w),  w = w - h_ij v_i;
-   *   h_{j+1,j} = ||w||;  if it is < 1e-14, return j + 1;  otherwise v_{j+1} = w / h_{j+1,j}.
-   * Return K.                                                                          */
-  return 0;
+{ 
+
+  int n = A -> n;
+
+  for(int i = 0; i < (K + 1) * K; i++) H[i] = 0;
+
+  double r0norm = norm2(r0, n);
+  for(int i = 0; i < n; i++) {
+    V[i] = r0[i] / r0norm;
+  }
+
+  for(int j = 0; j < K; j++) {
+    double *w = V + (j + 1) * n;
+    tridiag_matvec(A, V + j * n, w);
+    
+    // modified gram-schmidt
+    for(int i = 0; i <= j; i++) {
+      H[i * K + j] = dot(&V[i * n], w, n);
+
+      for(int k = 0; k < n; k++) w[k] -= H[i * K + j] * V[i * n + k];
+    }
+
+    H[(j + 1) * K + j] = norm2(w, n);
+    if(H[(j + 1) * K + j] < 1e-14) return j + 1;
+
+    for(int i = 0; i < n; i++) V[(j + 1) * n + i] = w[i] / H[(j + 1) * K + j];
+  }
+
+  return K;
 }
 
 /* Exercise 6. Restarted GMRES(K) (Algorithm 4.7), starting from x given on input. Each cycle:
@@ -463,9 +485,52 @@ int arnoldi(const struct Tridiag *A, const double *r0, int K, double *V, double 
  * maxmv products were needed. */
 int gmres(const struct Tridiag *A, const double *b, double *x, int K, double tol, int maxmv)
 {
-  /* TODO: allocate V ((K+1)*n doubles), H ((K+1)*K doubles), y (K) and r (n); then loop
-   * over the cycles as described above, counting the Arnoldi steps in mv. Free and return. */
-  return 0;
+
+  int n = A -> n;
+  double *V = vec_new((K + 1) * n);
+  double *H = vec_new((K + 1) * K);
+  double *y = vec_new(K);
+  double *r = vec_new(n);
+
+  // r = b - A * x
+  tridiag_matvec(A, x, r);
+  for(int i = 0; i < n; i++) r[i] = b[i] - r[i];
+
+  double bnorm = norm2(b, n);
+  double rnorm = norm2(r, n);
+
+  int mv = 0;
+  while(rnorm > tol * bnorm) {
+
+    if(mv >= maxmv) {
+      mv = -1;
+      break;
+    }
+
+    int k = arnoldi(A, r, K, V, H);
+    mv += k;
+
+    least_squares_hessenberg(H, K, k, rnorm, y);
+
+    for(int i = 0; i < k; i++) {
+      for(int j = 0; j < n; j++) {
+        x[j] += y[i] * V[i * n + j];
+      }
+    }
+
+    // r = b - A * x
+    tridiag_matvec(A, x, r);
+    for(int i = 0; i < n; i++) r[i] = b[i] - r[i];
+
+    rnorm = norm2(r, n);
+  }
+
+  free(V);
+  free(H);
+  free(y);
+  free(r);
+  
+  return mv;
 }
 
 /* ======================================================================================
@@ -616,7 +681,24 @@ int main(void)
     }
   }
 
-  /* Exercise 6 */
+
+  
+  printf("--------------\nexcercise 6.3:\n--------------\n");
+  {
+    int N = 200, Ks[4] = {5, 10, 20, 200};
+    struct Tridiag A;
+    tridiag_initialize(&A, N); convection_diffusion_1d(&A, 10.0);
+    double *b = vec_new(N), *x = vec_new(N);
+    model_rhs(N, b, NULL);
+    int k = cg(&A, b, x, 1e-8, 2000);
+    printf(" CG: %5d iterations, residual %.1e\n", k, rel_residual(&A, b, x));
+    for (int q = 0; q < 4; q++) {
+      vec_zero(x, N);
+      int mv = gmres(&A, b, x, Ks[q], 1e-8, 100000);
+      printf(" GMRES(%3d): %4d products\n", Ks[q], mv);
+    }
+    free(b); free(x); tridiag_dispose(&A);
+  }
 
   return 0;
 }
