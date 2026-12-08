@@ -281,7 +281,42 @@ int cg(const struct Tridiag *A, const double *b, double *x, double tol, int maxi
    *   Ap = A p,  alpha = (r,r) / (p,Ap),  x = x + alpha p,  r = r - alpha Ap,
    *   beta = (r_new, r_new) / (r_old, r_old),  p = r + beta p,  k = k + 1.
    * Keep (r,r) in a variable, to compute it only once per iteration. Free and return k. */
-  return 0;
+  int n = A->n;
+
+  double *r = vec_new(n);
+  double *p = vec_new(n);
+  double *Ap = vec_new(n);
+  //p = Ax
+  tridiag_matvec(A,x,p);
+  for (int i = 0; i < n; i++){
+    r[i] = p[i]; // copy p to r
+    p[i] = b[i] - p[i]; // b - Ax
+    r[i] = b[i] - r[i]; // b - Ax
+  }
+
+  int k = 0;
+  double alpha = 0.0;
+  double beta = 0.0;
+  double dot_r = dot(r, r, n);
+  while(k < maxit && rel_residual(A,b,x) > tol){
+    tridiag_matvec(A,p,Ap);
+    alpha = dot_r / dot(p, Ap, n);
+    for (int i = 0; i < n; i++){
+      x[i] += alpha * p[i];
+      r[i] -= alpha * Ap[i];
+    }
+    double dot_r_new = dot(r,r,n);
+    beta = dot_r_new / dot_r;
+    dot_r = dot_r_new;
+    for (int i = 0; i < n; i++){
+    p[i] = r[i] + beta * p[i];
+    }
+    k++;
+  }
+  free(r);
+  free(p);
+  free(Ap);
+  return k;
 }
 
 /* A preconditioner computes z = M^{-1} r. */
@@ -299,6 +334,15 @@ void prec_sgs(const struct Tridiag *A, const double *r, double *z)
 {
   /* TODO: forwards, for i = 0, ..., n-1:   z[i] = (r[i] - a[i] z[i-1]) / d[i]   (no z[-1]);
    *       backwards, for i = n-2, ..., 0:  z[i] = z[i] - c[i] z[i+1] / d[i].             */
+  int n = A->n;
+  for (int i = 0; i < n; i++){
+    double right = (i > 0) ? A->a[i] * z[i-1] : 0.0; //(no z[-1]);
+    z[i] = (r[i] - right) / A->d[i];
+  }
+  for (int i = n-2; i >= 0; i--){
+    //no need to handle n-1 because in that case 0/d[i] = 0 so z[i] = z[i] aniways
+    z[i] = z[i] - A->c[i] * z[i+1] / A->d[i];
+  }
 }
 
 /* Exercise 5. Preconditioned conjugate gradient (Algorithm 4.5), same conventions as cg. */
@@ -309,7 +353,51 @@ int pcg(const struct Tridiag *A, const double *b, double *x, Preconditioner M, d
    *   r = b - A x,  z = M^{-1} r,  d = z;  while k < maxit and ||r|| > tol ||b||:
    *   Ad = A d,  alpha = (r,z) / (d,Ad),  x = x + alpha d,  r = r - alpha Ad,
    *   z = M^{-1} r,  beta = (r,z)_new / (r,z)_old,  d = z + beta d,  k = k + 1.        */
-  return 0;
+  int n = A->n;
+
+  double *r = vec_new(n);
+  double *z = vec_new(n);
+  double *d = vec_new(n);
+  double *Ad = vec_new(n);
+
+  //vectors initialization
+  //d = Ax
+  tridiag_matvec(A,x,d);
+  for (int i = 0; i < n; i++){
+    r[i] = d[i]; // copy d to r
+    r[i] = b[i] - r[i]; // b - Ax
+  }
+  M(A,r,z);
+  memcpy(d, z, n * sizeof(double)); // d must be initialized to z = M-1 * r not to r.
+
+
+  int k = 0;
+  double alpha = 0.0;
+  double beta = 0.0;
+  double dot_rz = dot(r, z, n);
+  while(k < maxit && rel_residual(A,b,x) > tol){
+    tridiag_matvec(A,d,Ad);
+    alpha = dot_rz / dot(d, Ad, n);
+    for (int i = 0; i < n; i++){
+      x[i] += alpha * d[i];
+      r[i] -= alpha * Ad[i];
+    }
+
+    //z = M^-1 * r
+    M(A,r,z);
+    double dot_rz_new = dot(r,z,n);
+    beta = dot_rz_new / dot_rz;
+    dot_rz = dot_rz_new;
+    for (int i = 0; i < n; i++){
+    d[i] = z[i] + beta * d[i];
+    }
+    k++;
+  }
+  free(r);
+  free(d);
+  free(z);
+  free(Ad);
+  return k; 
 }
 
 /* Storage for Arnoldi: V contains K+1 vectors of size n, vector j starting at V + j*n;
@@ -458,14 +546,88 @@ int main(void)
     double *z[2] = {res, rh};
     plot(199, om, 2, z, "residual after 100 iterations,rho(omega)^{100}", 1);
     free(b); free(xj); free(xs); tridiag_dispose(&A);
-    printf("exercise 3 executed\n");
+    printf("exercise 3 executed. See Saved Plots\n");
   }
 
   /* Exercise 4 */
+  printf("--- EXERCISE 4.1 ----\n");
+
+  {
+  int N = 6;
+  struct Tridiag A;
+  tridiag_initialize(&A, N); laplacian_1d(&A);
+  double *b = vec_new(N), *x = vec_new(N);
+  for (int i = 0; i < N; i++) b[i] = i + 1; /* b = (1, 2, ..., 6) */
+  for (int k = 0; k <= N; k++) {
+  vec_zero(x, N);
+  cg(&A, b, x, 0.0, k); /* k iterations from x = 0 */
+  printf(" k = %d: residual %.1e\n", k, rel_residual(&A, b, x));
+  }
+  free(b); free(x); tridiag_dispose(&A);
+  }
+
+  printf("--- EXERCISE 4.2 ----\n");
+  printf(" %5s %8s %6s %6s %10s\n", "N", "Jacobi", "SOR", "CG", "CG error");
+  for (int N = 25; N <= 200; N = 2 * N) {
+    struct Tridiag A;
+    tridiag_initialize(&A, N); laplacian_1d(&A);
+    double *b = vec_new(N), *u = vec_new(N), *x = vec_new(N);
+    model_rhs(N, b, u);
+    double omega = 2.0 / (1.0 + sin(PI / (N + 1)));
+    int kj = jacobi(&A, b, x, 1e-8, 1000000);
+    vec_zero(x, N);
+    int ks = sor(&A, b, x, omega, 1e-8, 1000000);
+    vec_zero(x, N);
+    int kc = cg(&A, b, x, 1e-8, 10 * N);
+    printf(" %5d %8d %6d %6d %10.1e\n", N, kj, ks, kc, max_diff(x, u, N));
+    free(b); free(u); free(x); tridiag_dispose(&A);
+  }
+  
+
 
   /* Exercise 5 */
+  printf("--- EXERCISE 5.1 ----\n");
+  {
+    int N = 6;
+    struct Tridiag A;
+    tridiag_initialize(&A, N); laplacian_1d(&A);
+    double *b = vec_new(N), *x = vec_new(N);
+    for (int i = 0; i < N; i++) b[i] = i + 1; /* b = (1, 2, ..., 6) */
+    for (int k = 0; k <= N; k++) {
+      vec_zero(x, N);
+      pcg(&A, b, x, prec_identity, 0.0, k); /* k iterations from x = 0 */
+      printf(" k = %d: residual %.1e\n", k, rel_residual(&A, b, x));
+    }
+    free(b); free(x); tridiag_dispose(&A);
+  }
+
+
+  printf("--- EXERCISE 5.2 ----\n");
+
+
+
+  printf("--- EXERCISE 5.3 ----\n");
+
+  printf(" %5s %8s %6s %8s %10s\n", "N", "GS", "CG", "PCG-SGS", "error");
+  for (int N = 25; N <= 400; N = 2 * N) {
+    struct Tridiag A;
+    tridiag_initialize(&A, N); laplacian_1d(&A);
+    double *b = vec_new(N), *u = vec_new(N), *x = vec_new(N);
+    ramp_rhs(N, b, u); /* source f(x) = x */
+    int kg = sor(&A, b, x, 1.0, 1e-8, 1000000);
+    vec_zero(x, N);
+    int kc = cg(&A, b, x, 1e-8, 10 * N);
+    vec_zero(x, N);
+    int ks = pcg(&A, b, x, prec_sgs, 1e-8, 10 * N);
+    printf(" %5d %8d %6d %8d %10.1e\n", N, kg, kc, ks, max_diff(x, u, N));
+    free(b); free(u); free(x); tridiag_dispose(&A);
+  }
+
+
+
 
   /* Exercise 6 */
+
 
   return 0;
 }
