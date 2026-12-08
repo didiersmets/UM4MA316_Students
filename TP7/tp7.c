@@ -306,7 +306,6 @@ int cg(const struct Tridiag *A, const double *b, double *x, double tol, int maxi
     free(r);
     free(p);
     free(Ap);
-
     return k;
 }
 
@@ -325,6 +324,13 @@ void prec_sgs(const struct Tridiag *A, const double *r, double *z)
 {
   /* TODO: forwards, for i = 0, ..., n-1:   z[i] = (r[i] - a[i] z[i-1]) / d[i]   (no z[-1]);
    *       backwards, for i = n-2, ..., 0:  z[i] = z[i] - c[i] z[i+1] / d[i].             */
+  z[0]=(r[0])/A->d[0];
+  for(int i=1;i<A->n;i++){
+    z[i]=(r[i]-A->a[i]*z[i-1])/A->d[i];
+  }
+  for(int i=A->n-2;i>=0;--i){
+    z[i]=z[i]-(A->c[i]*z[i+1])/A->d[i];
+  }
 }
 
 /* Exercise 5. Preconditioned conjugate gradient (Algorithm 4.5), same conventions as cg. */
@@ -335,7 +341,50 @@ int pcg(const struct Tridiag *A, const double *b, double *x, Preconditioner M, d
    *   r = b - A x,  z = M^{-1} r,  d = z;  while k < maxit and ||r|| > tol ||b||:
    *   Ad = A d,  alpha = (r,z) / (d,Ad),  x = x + alpha d,  r = r - alpha Ad,
    *   z = M^{-1} r,  beta = (r,z)_new / (r,z)_old,  d = z + beta d,  k = k + 1.        */
-  return 0;
+
+    double *r = vec_new(A->n);
+    double *Ad = vec_new(A->n);
+    double *d=vec_new(A->n);
+    double *z=vec_new(A->n);
+
+    tridiag_matvec(A, x, r);
+    for (int i = 0; i < A->n; i++) {
+        r[i] = b[i] - r[i];
+    }
+
+    M(A,r,z);
+
+    for (int i = 0; i < A->n; i++) {
+        d[i]=z[i];
+    }
+
+    double rz = dot(r, z,A->n);
+
+    double bb = dot(b, b,A->n);
+    double rr = dot(r, r,A->n);
+
+    int k = 0;
+    while (k < maxit && sqrt(rr) > tol * sqrt(bb)) {
+        tridiag_matvec(A, d, Ad);
+        double alpha = rz / dot(d, Ad,A->n);
+        for (int i = 0; i < A->n; i++) {
+            x[i] += alpha * d[i];
+            r[i] -= alpha * Ad[i];
+        }
+        M(A,r,z);
+        double rz_new = dot(r, z,A->n);
+        double beta = rz_new / rz;
+        for (int i = 0; i < A->n; i++) {
+            d[i] = z[i] + beta * d[i];
+        }
+        rz = rz_new;
+        rr = dot(r, r,A->n);
+        k++;
+    }
+    free(r);
+    free(d);
+    free(Ad);
+    return k;
 }
 
 /* Storage for Arnoldi: V contains K+1 vectors of size n, vector j starting at V + j*n;
@@ -495,23 +544,37 @@ int main(void)
   // printf(" k = %d: residual %.1e\n", k, rel_residual(&A, b, x));
   // }
   // free(b); free(x); tridiag_dispose(&A);
-  printf(" %5s %8s %6s %6s %10s\n", "N", "Jacobi", "SOR", "CG", "CG error");
-  for (int N = 25; N <= 200; N = 2 * N) {
+  // printf(" %5s %8s %6s %6s %10s\n", "N", "Jacobi", "SOR", "CG", "CG error");
+  // for (int N = 25; N <= 200; N = 2 * N) {
+  // struct Tridiag A;
+  // tridiag_initialize(&A, N); laplacian_1d(&A);
+  // double *b = vec_new(N), *u = vec_new(N), *x = vec_new(N);
+  // model_rhs(N, b, u);
+  // double omega = 2.0 / (1.0 + sin(PI / (N + 1)));
+  // int kj = jacobi(&A, b, x, 1e-8, 1000000);
+  // vec_zero(x, N);
+  // int ks = sor(&A, b, x, omega, 1e-8, 1000000);
+  // vec_zero(x, N);
+  // int kc = cg(&A, b, x, 1e-8, 10 * N);
+  // printf(" %5d %8d %6d %6d %10.1e\n", N, kj, ks, kc, max_diff(x, u, N));
+  // free(b); free(u); free(x); tridiag_dispose(&A);
+  // }
+  /* Exercise 5 */
+  printf(" %5s %8s %6s %8s %10s\n", "N", "GS", "CG", "PCG-SGS", "error");
+  for (int N = 25; N <= 400; N = 2 * N) {
   struct Tridiag A;
   tridiag_initialize(&A, N); laplacian_1d(&A);
   double *b = vec_new(N), *u = vec_new(N), *x = vec_new(N);
-  model_rhs(N, b, u);
-  double omega = 2.0 / (1.0 + sin(PI / (N + 1)));
-  int kj = jacobi(&A, b, x, 1e-8, 1000000);
-  vec_zero(x, N);
-  int ks = sor(&A, b, x, omega, 1e-8, 1000000);
+  ramp_rhs(N, b, u);
+  /* source f(x) = x */
+  int kg = sor(&A, b, x, 1.0, 1e-8, 1000000);
   vec_zero(x, N);
   int kc = cg(&A, b, x, 1e-8, 10 * N);
-  printf(" %5d %8d %6d %6d %10.1e\n", N, kj, ks, kc, max_diff(x, u, N));
+  vec_zero(x, N);
+  int ks = pcg(&A, b, x, prec_sgs, 1e-8, 10 * N);
+  printf(" %5d %8d %6d %8d %10.1e\n", N, kg, kc, ks, max_diff(x, u, N));
   free(b); free(u); free(x); tridiag_dispose(&A);
   }
-  /* Exercise 5 */
-
   /* Exercise 6 */
 
   return 0;
