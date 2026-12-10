@@ -463,22 +463,36 @@ int arnoldi(const struct Tridiag *A, const double *r0, int K, double *V, double 
    * Return K.                                                                         */
   
   int n = A->n;
-  for(int i =0; i<n; i++){
+  for(int i =0; i< (K+1)*K; i++){
     H[i]=0.0;
   }
 
   double beta = norm2(r0, n);
-  for (int i = 0; i<n; i++){
-    V[i] = r0[i] /beta;
+  for (int l = 0; l<n; l++){
+    V[l] = r0[l] /beta;
   }
   
-  for(j= O, j<k, j++){
-    double 
-    for (i=0, i<=j, i++){
-      
+  for(int j = 0; j<K; j++){
+    double *w = V + (j+1)*n;
+    tridiag_matvec(A, V+j *n, w);
+
+    for (int i=0; i<=j; i++){
+      double *vi = V + i * n;
+      double h = dot(vi, w, n);
+      H[i * K + j] = h;
+      for (int l = 0; l < n; l++) w[l] -= h * vi[l]; 
+    }
+
+    double h = norm2(w, n); 
+    H[(j + 1) * K + j] = h;
+    if (h < 1e-14) {
+      return j + 1;  
+    } 
+    for (int l = 0; l < n; l++) {
+      w[l] /= h;
+    }
   }
-}
-  return 0;
+  return K;
 }
 
 /* Exercise 6. Restarted GMRES(K) (Algorithm 4.7), starting from x given on input. Each cycle:
@@ -491,7 +505,40 @@ int gmres(const struct Tridiag *A, const double *b, double *x, int K, double tol
 {
   /* TODO: allocate V ((K+1)*n doubles), H ((K+1)*K doubles), y (K) and r (n); then loop
    * over the cycles as described above, counting the Arnoldi steps in mv. Free and return. */
-  return 0;
+  int n = A->n;
+  double *V = vec_new((K +1) * n);
+  double *H = vec_new((K +1) * K);
+  double *y = vec_new(K);
+  double *r = vec_new(n);
+  double nb = norm2(b,n);
+  int mv = 0;
+
+  while (1) {
+    tridiag_matvec(A, x, r);
+    for (int i = 0; i < n; i++) {
+      r[i] = b[i] - r[i];
+    }
+
+    double nr = norm2(r, n);
+    if (nr <= tol * nb) break;
+    if (mv >= maxmv) {
+      mv = -1;
+      break;
+    }
+
+    int k = arnoldi(A, r, K, V, H);
+    mv += k;
+    least_squares_hessenberg(H, K, k, nr, y);
+
+    for (int j = 0; j < k; j++) {
+      for (int i = 0; i < n; i++) {
+        x[i] += y[j] * V[j* n +i];
+      }
+    }
+  }
+
+  free(V); free(H); free(y); free(r);
+  return mv;
 }
 
 /* ======================================================================================
@@ -638,6 +685,38 @@ int main(void)
 
 
   /* Exercise 6 */
+  /*1. test arnoldi with check_arnoldi*/
+  {
+    int N = 50, K = 10;
+    struct Tridiag A;
+    tridiag_initialize(&A, N); convection_diffusion_1d(&A, 10.0);
+    double *b = vec_new(N), *V = vec_new((K +1) * N), *H = vec_new((K +1) *K);
+    model_rhs(N,b, NULL);
+    int k = arnoldi(&A, b, K, V, H);
+    check_arnoldi(&A, V, H, K, k);
+    free(b); free(V); free(H); tridiag_dispose(&A);
+  }
+
+  /*2.*/
+  {
+  int N = 200, Ks[4] = {5, 10, 20, 200};
+  struct Tridiag A;
+  tridiag_initialize(&A, N); convection_diffusion_1d(&A, 10.0);
+  double *b = vec_new(N), *x = vec_new(N);
+  model_rhs(N, b, NULL);
+  int k = cg(&A, b, x, 1e-8, 2000);
+  printf(" CG: %5d iterations, residual %.1e\n", k, rel_residual(&A, b, x));
+  for (int q = 0; q < 4; q++) {
+  vec_zero(x, N);
+  int mv = gmres(&A, b, x, Ks[q], 1e-8, 100000);
+  printf(" GMRES(%3d): %4d products\n", Ks[q], mv);
+  }
+  free(b); free(x); tridiag_dispose(&A);
+  }
+  /*CG not valid: A is not symmetric, CG needs A SPD
+  *full GMRES (K = N): Krylov space = R^N after N steps, so exact solution in at most N products
+  *memory: stores K+1 = N+1 vectors of size N -> O(N^2), same as a full matrix
+  *choice of K = 20, much less products than K = 5 or 10 and 21 vectors in memory*/
 
   return 0;
 }
