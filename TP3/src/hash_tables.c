@@ -1,5 +1,5 @@
 #include "hash_tables.h"
-
+#include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,6 +7,8 @@
 #define FREE_SLOT 0
 #define OCCUPIED_SLOT 1
 #define DELETED_SLOT 2
+
+static void hash_table_grow(struct HashTable *ht, size_t new_cap);
 
 struct HashTable *hash_table_init(size_t capacity, size_t key_len,
 				  size_t val_len)
@@ -102,8 +104,8 @@ static void hash_table_grow(struct HashTable *ht, size_t new_cap)
 	//    (e.g. through hash_table_insert) into the new table.
 	// 4. When done, free the old data
 	struct HashTable *new_ht = NULL;
-	if (ht->capacity <= UINT_MAX / 2){
-		new_ht = hash_table_init(2*(size_t)ht->capacity, ht->key_len, ht->val_len);
+	if (new_cap <= UINT_MAX){
+		new_ht = hash_table_init(new_cap,ht->key_len, ht->val_len);
 	}
 
 	if (!new_ht){
@@ -111,7 +113,7 @@ static void hash_table_grow(struct HashTable *ht, size_t new_cap)
 		exit(EXIT_FAILURE);
 	}
 
-	size_t len = slot_len(ht);
+	size_t len = 1 + ht->key_len + ht->val_len;
 	unsigned char *data = ht->data;
 	for (size_t i = 0; i<ht->capacity; i++){
 		unsigned char *p = data + i*len;
@@ -120,20 +122,16 @@ static void hash_table_grow(struct HashTable *ht, size_t new_cap)
 		}
 	}
 	free(ht->data);
-	*ht = new_ht;
+	*ht = *new_ht;
 	free(new_ht);
 
 }
 
 void hash_table_delete(const struct HashTable *ht, void *key)
 {
-	// Homework !
-	unsigned char *p = find_slot(ht, key);
-
-	if(p){
-		p[0] = DELETE_SLOT;
-		--ht->size;
-	}
+    // Homework !
+    (void)ht;
+    (void)key;
 }
 
 void hash_table_fini(struct HashTable *ht)
@@ -141,6 +139,7 @@ void hash_table_fini(struct HashTable *ht)
 	ht->size = 0;
 	ht->capacity = 0;
 	free(ht->data);
+	free(ht);
 }
 
 #undef FREE_SLOT
