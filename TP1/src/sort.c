@@ -1,4 +1,6 @@
 #include <stdlib.h>
+#include "../include/sorting.h"
+
 void bubble_sort(int *T, int n) {
     for (int i = 0; i < n - 1; ++i)
         for (int j = 0; j < n - 1 - i; ++j)
@@ -52,3 +54,11 @@ void merge_sort(int *T, int n) {
     //juste une recurence sur le tableau
 }
 
+bool is_sorted(const int *T, int N) {
+	for (int i = 0; i<N-1; ++i) {
+		if (T[i] > T[i + 1]) {
+			return false;
+		}
+	}
+	return true;
+}
