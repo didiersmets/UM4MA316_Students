@@ -21,7 +21,6 @@ struct Mesh3D {
 
 int initialize_mesh3D(struct Mesh3D *m, int vtx_capacity, int tri_capacity);
 void dispose_mesh3D(struct Mesh3D *m);
-
 double volume_mesh3D(struct Mesh3D *m);
 
 #endif
