@@ -1,0 +1,16 @@
+Question 5: Memory comparison (nx = 2000, ny = 1000)
+
+-Number of unknowns N:
+We only keep the interior vertices (removing the first and last rows and columns):
+N = (nx - 1) * (ny - 1) = 1999 * 999 = 1,997,001 (about 2 million unknowns).
+
+-Memory for a dense matrix (N x N array of double, 8 bytes per double):
+Size = 8 * N^2 = 8 * (1,997,001)^2 ≈ 3.19 * 10^13 bytes ≈ 31.9 TB (terabytes).
+
+-Memory for the CRS format (val: 8 bytes, col_ind and row_ptr: 4 bytes):
+Each interior vertex has at most 8 neighbours, so at most 9 nonzero entries per row (nnz <= 9N):
+·val: nnz * 8 <= 72 * N bytes
+·col_ind: nnz * 4 <= 36 * N bytes
+·row_ptr: (N + 1) * 4 = 4 * N + 4 bytes
+Total <= 112 * N + 4 ≈ 2.24 * 10^8 bytes ≈ 224 MB (megabytes).
+The CRS format uses over 140,000 times less memory and easily fits in RAM.
