@@ -1,0 +1,89 @@
+TP 6 - LU factorisation and pivoting
+
+--- Exercise 1 ---
+
+From the matrix T printed by the program:
+  4     2     1
+  0.5   3     1.5
+  0.25  0.5   3
+
+We get L (with 1s on the diagonal) and U:
+  L = [1, 0, 0; 0.5, 1, 0; 0.25, 0.5, 1]
+  U = [4, 2, 1; 0, 3, 1.5; 0, 0, 3]
+
+Checking L*U:
+- row 1: (4, 2, 1)
+- row 2: (0.5*4, 0.5*2 + 3, 0.5*1 + 1.5) = (2, 4, 2)
+- row 3: (0.25*4, 0.25*2 + 0.5*3, 0.25*1 + 0.5*1.5 + 3) = (1, 2, 4)
+We get back A.
+
+
+--- Exercise 2 ---
+
+2) We expected x = (1, 1, 1) because multiplying A by (1, 1, 1) just sums each row:
+4+2+1 = 7, 2+4+2 = 8, 1+2+4 = 7, which is exactly b = (7, 8, 7).
+
+3) For n = 100 with random_dd_matrix, I got a residual of 1.920e-15.
+The matrix is always invertible and has an LU factorisation because it is strictly diagonally dominant. The off-diagonal entries are in [-1, 1], so the sum of their absolute values on any row is at most n-1. On the diagonal we add n+1, so |a_ii| >= n > n-1. By Proposition 2.4, it is invertible and all its leading principal minors are non-zero, so LU without pivoting always works.
+
+Without the +(n+1) on the diagonal, a random matrix is still invertible almost surely (with probability 1), since det(A) = 0 has measure zero. However, we can hit very small pivots during elimination, which causes big rounding errors if we don't pivot.
+
+
+--- Exercise 3 ---
+
+Timings I got:
+n = 100  -> factorise: 0.0013 s, solve: 0.000040 s
+n = 200  -> factorise: 0.0088 s, solve: 0.000104 s
+n = 400  -> factorise: 0.0567 s, solve: 0.000414 s
+n = 800  -> factorise: 0.4582 s, solve: 0.001705 s
+n = 1600 -> factorise: 3.9010 s, solve: 0.007098 s
+
+1) When n doubles:
+- lu_decompose takes about 8 times longer (e.g. 0.4582 / 0.0567 = 8.1, and 3.9010 / 0.4582 = 8.5). This matches the O(n^3) cost (2/3 n^3 -> 2^3 = 8).
+- lu_solve takes about 4 times longer (0.001705 / 0.000414 = 4.1, and 0.007098 / 0.001705 = 4.2). This matches the O(n^2) cost (2 n^2 -> 2^2 = 4).
+
+Rough estimates based on n = 1600:
+- For n = 10^4 (6.25 times larger than 1600):
+·factorise: 3.90 * 6.25^3 ≈ 950 s (around 16 min)
+·solve: 0.0071 * 6.25^2 ≈ 0.28 s
+- For n = 10^5 (10 times larger than 10^4):
+·factorise: 950 * 10^3 ≈ 9.5e5 s (around 11 days)
+·solve: 0.28 * 10^2 ≈ 28 s
+
+2) Since the LU factorisation only depends on A and not on b, if we have many right-hand sides we should factorise A once (O(n^3)) and then just call lu_solve for each b (O(n^2) each). That's much faster than re-factorising every time.
+
+
+--- Exercise 4 ---
+
+1) The matrix [0 1; 1 0] is invertible (det = -1), but lu_decompose returns -1 because the first pivot T(0,0) is 0. Without swapping rows, we can't divide by 0.
+
+2) For [eps 1; 1 1] x = [1; 2] with eps = 1e-20:
+Exact solution: subtracting the two equations gives (1 - eps) x1 = 1, so x1 = 1/(1 - eps) ≈ 1, and x2 = (1 - 2*eps)/(1 - eps) ≈ 1.
+Without pivoting, the code gives x = (0, 1).
+By hand, l_21 = 1/eps = 10^20, and u_22 = 1 - 10^20. In double precision (about 16 digits), 1 - 10^20 rounds to -10^20 (the 1 is lost). Same for y2 = 2 - 10^20 ≈ -10^20. Then backward substitution gives x2 = (-10^20)/(-10^20) = 1, and x1 = (1 - 1)/eps = 0.
+
+3) We test T(p,p) == 0 instead of |T(p,p)| < 1e-12 because a matrix like 10^-13 * I is completely invertible and has an exact LU factorisation (L = I, U = 10^-13 * I). An absolute threshold like 1e-12 would wrongly treat it as singular just because its entries are small.
+
+
+--- Exercise 5 ---
+
+3) For A = [1 2 3; 2 4 5; 3 5 6], lu_decompose fails because after step p = 0, row 1 becomes (2, 4, 5) - 2*(1, 2, 3) = (0, 0, -1). So the second pivot T(1,1) is 0 (the 2x2 leading principal minor is 0).
+With partial pivoting, we get perm = 2 1 0 and x = (1, 1, 1).
+On [eps 1; 1 1], pivoting swaps the two rows and we now get the right answer x = (1, 1).
+
+4) For random_matrix of size n = 100:
+- residual without pivoting: 1.887e-11
+- residual with pivoting:    9.631e-14
+As mentioned in Ex 2 Q3, a random matrix is almost surely invertible so lu_decompose doesn't fail on a zero pivot, but small pivots still happen and amplify rounding errors. Partial pivoting keeps all multipliers |l_ip| <= 1, which gives a much better residual (about 200x smaller here).
+
+
+--- Exercise 6 ---
+
+2) For n = 8:
+- first = 1: 22 nonzeros in A, 64 in T.
+- first = 0: 22 nonzeros in A, 22 in T.
+
+When first = 1, row 0 and column 0 are full of 1s. At the very first step (p = 0), eliminating column 0 subtracts a multiple of row 0 from every other row. Since row 0 has no zeros, every zero entry in the rest of the matrix becomes nonzero immediately, so T becomes completely dense (64/64).
+When first = 0, rows 0 to n-2 only have a 1 in the last column, so elimination only touches the last row and column and creates no fill-in at all.
+
+3) Both matrices are the same system with the unknowns ordered in reverse. So for a large sparse matrix, the ordering of the unknowns is what decides how much fill-in we get, and therefore both the memory needed and the computing time of a direct solver.
