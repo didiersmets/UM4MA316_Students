@@ -97,7 +97,6 @@ void hash_table_insert(struct HashTable *ht, void *key, void *val)
 
 
 
-
 static void hash_table_grow(struct HashTable *ht, size_t new_cap)
 {
     unsigned char *old_data = ht->data;

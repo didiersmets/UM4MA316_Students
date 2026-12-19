@@ -1,6 +1,6 @@
 #include <stdio.h>
-#include "mesh.h"
-#include "hash_tables.h"
+#include "../include/mesh.h"
+#include "../include/hash_tables.h"
 
 
 struct Edge {
