@@ -1,0 +1,148 @@
+TP 7 - Iterative methods
+
+--- Exercise 1 ---
+
+For N = 50, I got:
+  lambda_1 = 0.003793, error 4.7e-16
+which is at machine precision.
+
+Proof of lambda_j = 2 - 2*cos(j*pi*h):
+Let v = v_j with v_i = sin(j*pi*i*h) for i = 1, ..., N. If we extend this formula to the boundaries, we get v_0 = sin(0) = 0 and v_{N+1} = sin(j*pi*(N+1)*h) = sin(j*pi) = 0.
+So for every i = 1, ..., N (including i = 1 and i = N):
+  (A*v)_i = -v_{i-1} + 2*v_i - v_{i+1}
+          = 2*sin(j*pi*i*h) - [sin(j*pi*i*h - j*pi*h) + sin(j*pi*i*h + j*pi*h)].
+Using sin(a - b) + sin(a + b) = 2*sin(a)*cos(b) with a = j*pi*i*h and b = j*pi*h:
+  (A*v)_i = 2*sin(j*pi*i*h) - 2*sin(j*pi*i*h)*cos(j*pi*h)
+          = (2 - 2*cos(j*pi*h)) * v_i.
+So A*v_j = lambda_j * v_j with lambda_j = 2 - 2*cos(j*pi*h).
+
+Condition number cond_2(A):
+Since A is symmetric positive definite (all lambda_j = 4*sin^2(j*pi*h/2) > 0), we have:
+  cond_2(A) = lambda_max / lambda_min = lambda_N / lambda_1.
+Since N*h = 1 - h, cos(N*pi*h) = cos(pi - pi*h) = -cos(pi*h), so lambda_N = 2 + 2*cos(pi*h).
+For small h (large N), cos(pi*h) ≈ 1 - (pi*h)^2 / 2, which gives:
+  lambda_1 ≈ (pi*h)^2   and   lambda_N ≈ 4.
+Therefore:
+  cond_2(A) ≈ 4 / (pi*h)^2 = O(N^2).
+
+
+--- Exercise 2 ---
+
+For N = 10, I got:
+  Jacobi:        444 iterations, error 1.4e-09
+  Gauss-Seidel:  223 iterations, error 1.3e-09
+This matches the expected 444 and 223 iterations with an error around 10^-9.
+
+
+--- Exercise 3 ---
+
+1) For the 1D Laplacian, D = 2*I, so the Jacobi iteration matrix is G = I - (1/2)*A.
+Its eigenvalues are:
+  mu_j = 1 - (1/2)*lambda_j = 1 - (1 - cos(j*pi*h)) = cos(j*pi*h),   j = 1, ..., N,
+with the same eigenvectors v_j.
+The largest in absolute value is for j = 1 (and j = N, since cos(N*pi*h) = -cos(pi*h)), so:
+  rho_J = max_j |cos(j*pi*h)| = cos(pi*h).
+
+Since u is a fixed point of the iteration (u = G*u + M^{-1}*b), subtracting it from x^{(k+1)} = G*x^{(k)} + M^{-1}*b gives:
+  e^{(k+1)} = G * e^{(k)},  and by induction  e^{(k)} = G^k * e^{(0)}.
+Writing e^{(0)} = sum_j c_j v_j in the eigenbasis of A (and G):
+  e^{(k)} = sum_j c_j * cos^k(j*pi*h) * v_j.
+
+For large k, the terms with |cos(j*pi*h)| < rho_J decay much faster than the dominant modes (j = 1 and j = N, where |mu_j| = rho_J). So e^{(k)} is dominated by those modes and gets multiplied by about rho_J at each step. Since r^{(k)} = b - A*x^{(k)} = -A*e^{(k)}, the residual behaves the same way and also decays like rho_J^k.
+
+2) On the first plot, the Jacobi residual curve almost overlaps rho_J^k, and the Gauss-Seidel residual curve almost overlaps rho_J^{2k}.
+Having rho_GS = rho_J^2 means one Gauss-Seidel iteration reduces the error as much as two Jacobi iterations, so Gauss-Seidel converges twice as fast (needs half as many iterations, which we already saw in Ex 2: 223 vs 444).
+
+To reduce the error by a factor eps, we need rho_J^k ≈ eps, i.e. k ≈ log(eps) / log(rho_J).
+Using rho_J ≈ 1 - (pi*h)^2 / 2, we have log(rho_J) ≈ -(pi*h)^2 / 2, so:
+  k ≈ 2*log(1/eps) / (pi*h)^2 = O(N^2).
+When N doubles, h is halved, so the number of iterations is multiplied by 4.
+Since cond_2(A) ≈ 4 / (pi*h)^2, we see that k is proportional to cond_2(A).
+
+3) On the second plot, the residual after 100 iterations has a sharp minimum around omega ≈ 1.74.
+For N = 20 (h = 1/21), the theoretical formula gives:
+  omega_opt = 2 / (1 + sin(pi/21)) ≈ 1.7405,
+with spectral radius rho(omega_opt) = omega_opt - 1 ≈ 0.7405 (so rho^{100} ≈ 9e-14), which matches the plot very well.
+In practice, omega_opt is rarely available because the formula requires knowing rho_J (the spectral radius of the Jacobi matrix), which is usually unknown for general matrices, and the formula itself only holds for special matrices (like consistently ordered / 2-cyclic matrices). Moreover, the curve is very steep around omega_opt, so a slightly wrong omega hurts convergence a lot.
+
+
+--- Exercise 4 ---
+
+1) For N = 6 and b = (1, 2, ..., 6), I got:
+  k = 0: 1.0e+00
+  k = 1: 1.2e+00
+  k = 2: 8.5e-01
+  k = 3: 5.4e-01
+  k = 4: 2.9e-01
+  k = 5: 1.2e-01
+  k = 6: 1.3e-15
+
+By Theorem 4.13, in exact arithmetic CG terminates in at most N iterations because the residuals r_0, ..., r_{N-1} are mutually orthogonal (if none is zero earlier, they form a basis of R^N, so r_N must be 0). With floating-point arithmetic, we get ~1e-15 instead of exact 0.
+The residual norm ||r_k||_2 does not decrease monotonically (it goes from 1.0 to 1.2 at k = 1) because CG does not minimise ||b - Ax||_2: it minimises the A-norm of the error ||x - u||_A = sqrt((x - u)^T A (x - u)) over x^{(0)} + K_k(A, r_0).
+
+2) Comparison table for N = 25, 50, 100, 200:
+  N =  25 -> Jacobi:   2506,  SOR:  96,  CG:  13  (CG error: 1.9e-16)
+  N =  50 -> Jacobi:   9653,  SOR: 189,  CG:  25  (CG error: 4.7e-16)
+  N = 100 -> Jacobi:  37866,  SOR: 374,  CG:  50  (CG error: 2.9e-15)
+  N = 200 -> Jacobi: 149964,  SOR: 745,  CG: 100  (CG error: 1.9e-14)
+
+When N doubles:
+- Jacobi iterations are multiplied by ~4 (O(N^2) = O(cond_2(A))).
+- SOR(omega_opt) iterations are multiplied by ~2 (O(N) = O(sqrt(cond_2(A)))).
+- CG iterations are multiplied by ~2 (O(N) = O(sqrt(cond_2(A)))).
+This matches Corollary 4.16: for CG, the error decays like ((sqrt(kappa) - 1)/(sqrt(kappa) + 1))^k, so the number of iterations grows like sqrt(cond_2(A)) = O(N). (Notice also that for f = 1, b is symmetric, so only half of the eigenmodes are active and CG actually finds the exact solution in N/2 steps.)
+
+Cost per iteration: one CG iteration needs 1 matrix-vector product (A*p), 2 dot products, and 3 vector updates (axpy), all O(N). One Jacobi iteration also costs O(N) (1 matrix-vector-like sweep, plus computing the residual if we check it every step). So one CG iteration is roughly the same order of cost as one Jacobi iteration, just a bit more expensive in constant factor, while needing far fewer iterations.
+Advantage of CG over SOR: CG reaches the same O(sqrt(cond_2(A))) scaling (and even fewer iterations here) without needing any parameter like omega_opt.
+
+
+--- Exercise 5 ---
+
+1) With prec_identity (M = I), PCG gave 100 iterations for N = 200, which is identical to CG in Exercise 4.
+
+2) We cannot use the Gauss-Seidel matrix M = D - E directly as a preconditioner for PCG because D - E is not symmetric (whereas PCG requires M to be symmetric positive definite so that M^{-1}A is symmetric for the M-inner product).
+
+Checking M = A + E*D^{-1}*F for symmetric Gauss-Seidel M = (D - E) D^{-1} (D - F):
+  M = (D - E) (I - D^{-1} F)
+    = D - F - E + E D^{-1} F
+    = (D - E - F) + E D^{-1} F
+    = A + E D^{-1} F.
+Since A is symmetric, F = E^T, so E D^{-1} F = E D^{-1} E^T, which is symmetric positive semi-definite (as D > 0).
+Therefore, for any x != 0:
+  x^T M x = x^T A x + x^T E D^{-1} E^T x >= x^T A x > 0.
+This shows M is SPD, and for any eigenpair (lambda, v) of M^{-1}A (i.e. A*v = lambda*M*v):
+  lambda = (v^T A v) / (v^T M v).
+Since 0 < v^T A v <= v^T M v, all eigenvalues of M^{-1}A lie in (0, 1].
+
+3) Results with ramp_rhs (f(x) = x):
+  N =  25 -> GS:   1246,  CG:  25,  PCG-SGS:  16  (error: 1.8e-12)
+  N =  50 -> GS:   4794,  CG:  50,  PCG-SGS:  26  (error: 9.8e-13)
+  N = 100 -> GS:  18793,  CG: 100,  PCG-SGS:  45  (error: 2.5e-13)
+  N = 200 -> GS:  74409,  CG: 200,  PCG-SGS:  81  (error: 1.6e-13)
+  N = 400 -> GS: 296113,  CG: 400,  PCG-SGS: 150  (error: 2.3e-13)
+
+Cost per iteration: one PCG iteration costs the same as CG plus one application of the preconditioner z = M^{-1}r. For SGS on a tridiagonal matrix, that's one forward sweep and one backward sweep, both O(N), so one PCG-SGS iteration is roughly 2 to 3 times more expensive than a CG iteration, while cutting the number of iterations by more than half (and much more in 2D/3D).
+What each class brings:
+- Stationary methods (Jacobi, GS, SGS) are simple and cheap per step, and good at damping high-frequency error components, but slow on their own (O(N^2)). They make great preconditioners.
+- Krylov methods (CG, GMRES) converge much faster (O(N) for CG) and require no tuning parameters, and combining them with a stationary preconditioner (PCG) gives the best of both worlds.
+
+
+--- Exercise 6 ---
+
+1) Checking Arnoldi (N = 200, K = 10):
+  k = 10: orthonormality error 1.8e-13, Arnoldi relation error 1.1e-19.
+
+2) Convection-diffusion (N = 200, gamma = 10):
+  CG:           2000 iterations, residual 3.3e+02
+  GMRES(  5):  4455 products
+  GMRES( 10):  2590 products
+  GMRES( 20):  1160 products
+  GMRES(200):   200 products
+
+Why CG is not valid here: with the convection term gamma*u', the matrix A has -1 - gamma*h/2 below the diagonal and -1 + gamma*h/2 above, so A is no longer symmetric. CG relies on A being symmetric positive definite (to define the A-inner product and keep short recurrences); without symmetry, it loses orthogonality and diverges.
+
+Why full GMRES (K = N) needs at most N products, and its memory cost:
+At step k, GMRES minimises ||b - Ax||_2 over x^{(0)} + K_k(A, r_0). Since K_k(A, r_0) has dimension k (unless Arnoldi stops earlier on an invariant subspace, in which case the exact solution is already found), for k = N we have K_N = R^N, so the exact solution is guaranteed to be in the search space after at most N products.
+However, full GMRES has to store the entire orthonormal basis V (N+1 vectors of size N, so O(N^2) memory) plus H (O(N^2)), and the orthogonalisation cost grows as O(N^3) in total (O(k*N) at step k). For large N, this is way too much memory and time.
+
+Choice of K: restarting with a moderate K (like K = 20 or 30, or up to ~50 depending on available memory) is the best compromise: K = 5 restarts too often and wastes products (4455), while K = N uses O(N^2) memory. K = 20 already cuts the products down to 1160 while only storing 21 vectors of size N.
