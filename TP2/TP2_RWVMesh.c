@@ -1,17 +1,95 @@
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
+
+int read_mesh2D(struct Mesh2D* m, const chhar* file){
+	FILE* f = fopen(file,"r");
+	if (f == NULL) {
+		return -1;
+	}
+	char kw[64];
+	char ligne[100];
+	int dim,vtx, triangles;
+	while (fscanf(f,"%63s",kw) == 1 && strcmp(kw,"End")!=0 ){
+		if (strcmp(kw, "Vertices") == 0){
+			fscanf(f,"%d",&vtx);
+		}
+		else if (strcmp(kw,"Triangles") == 0){
+			fscanf(f,"%d",&triangles);
+		}
+	}
+
+	initialize_mesh2D(m,vtx,triangles);
+	m->nv = vtx;
+	m->nt = triangles;
+	rewind(f);
+
+	while (fscanf(f,"%63s",kw) == 1 && strcmp(kw,"End")!=0){
+		if (strcmp(kw,"Vertices")==0){
+			int g;
+			double h;
+			fscanf(f, "%d", &g);
+			for (int i = 0; i < vtx; i++){
+				fscanf(f,"%lf %lf %lf %d",&m->vert[i].x,&m->vert[i].y,&h,&g);
+		}
+		}
+
+		else if (strcmp(kw,"Triangles")==0){
+			int g;
+			double h;
+			fscanf(f, "%d", &g);
+			for (int i =0; i < triangles; i++){
+				fscanf(f,"%d %d %d %d",&m->tri[i].trig[0], &m->tri[i].trig[1], &m->tri[i].trig[2],&g);
+				m->tri[i].trig[0] -= 1;
+                		m->tri[i].trig[1] -= 1;
+                		m->tri[i].trig[2] -= 1;
+			
+			
+			}
+		}
+	       
+
+	}
 
 
-/* according to documentation a mesh file is an ASCII or binary file
- * it contains the information needed to describe the surface mesh and the
- * underlying geometry. It is organized as a series of fields, identified by
- * keywords. It containes the vertex coordinates and the list of faces.voir 
- * page 35 du pdf de MEDIT * voir
- * comment calculer l'air signée par produit vectoriel!*
- */
-int read_mesh2D(struct mesh2D* m, const chhar* filename){
-	FILE* fptr;
-	fptr = fopen(filename,"r");
+
+	fclose(f);
+	return 0;
 		
 
+}
+
+int mesh2D_to_gnuplot(struct mesh2D* m, const char* file){
+	
+	FILE* f = fopen(file,"w");
+
+	for (int i = 0; i < m->nt; i++){
+		struct Vertex a = m->vert[m->tri[i].trig[0]] , b = m->vert[m->tri[i].trig[1]], c = m->vert[m->tri[i].trig[2]];
+		fprint(f, "%lf %lf\n", a.x, a.y);
+		fprint(f, "%lf %lf\n", b.x, b.y);
+	       	fprint(f, "%lf %lf\n", c.x, c.y);
+                fprint(f, "%lf %lf\n\n", a.x, a.y);
+	}
+	fclose(f);
+
+	return 0;
+}
+
+
+int write_mesh2D(struct Mesh2D* m, const char* file){
+	FILE* f = fopen(file, "w")
+	fprintf(f, "MeshVersionFormatted : 2\n");
+	fprintf(f,"Dimension : 2\n");
+	fprintf(f,"Vertices : %d", m->nt);
+	for (int i = 0; i < m->nv; i++){
+		fprintf(f,"%lf %lf\n", m->vert[i].x, m->vert[i].y);
+	}
+	fprint(f,"Triangles : %d\n",m->nt);
+	for (int i = 0; i < m->nt; i++){
+		fprint(f,"%d %d %d",m->tri[i].trig[0] +1, m->tri[i].trig[1]+1, m->tri[i].trig[2]+1);
+	fprint(f,"End);
+
+	}
+
+	return 0;
 }

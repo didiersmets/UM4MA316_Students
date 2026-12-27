@@ -6,9 +6,9 @@ struct Vertex{
 	double y;
 };
 
-// important concept : indexed mesh.
+
 struct Triangle{
-	struct Vertex* trig = malloc(3*sizeof(int));	
+	int trig[3];	
 
 };
 
@@ -16,15 +16,15 @@ struct Mesh2D{
 	int nv;
 	struct Vertex* vert;
 	int nt;
-	struct Triange* tri;
-}
+	struct Triangle* tri;
+};
 
 
 int initialize_mesh2D(struct Mesh2D* m, int vtx_capacity, int tri_capacity){
 	
-	m->nv = vtx_capacity ; 
+	m->nv = 0 ; 
 	m-> vert = malloc(vtx_capacity*sizeof(struct Vertex));
-	m->nt = tri_capacity;
+	m->nt = 0;
 	m->tri = malloc(tri_capacity*sizeof(struct Triangle));
 	return 0;
 }
@@ -33,21 +33,15 @@ int initialize_mesh2D(struct Mesh2D* m, int vtx_capacity, int tri_capacity){
 void dispose_mesh2D(struct Mesh2D* m){
 	free(m->vert);
 	free(m-> tri);
-	free(m);
-
 }
 
-//On suppose que l'air totale est la somme des aires ORIENTEES des triangles.
 double area_mesh2D(struct Mesh2D* m){
-	double area = 0;
-	for(int i = 0;i< m->tri_capacity; i++){
+	double s = 0;
+	for(int i = 0;i< m->nt; i++){
 		double loc = 0;
-		struct Vertex v1 = m->vert[m->tri[i][0]];
-		struct Vertex v2 = m->vert[m->tri[i][1]];
-		struct Vertex v3 = m->vert[m->tri[i][2]];
-		loc = 0.5*(v1->x*(v2->y - v3->y) + v2->x*(v3->y - v1->x) + v3->x*(v1->y - v2->y)); //November the third for the exam !
-		area = area + loc;
-
+		struct Vertex a = m->vert[m->tri[i].trig[0]], b = m->vert[m->tri[i].trig[1]] , c = m->vert[m->tri[i].trig[2]];
+		loc = 0.5 * ( (b->x - a->x)*(c->y-a->y) - (b->y - a->y)*(c->x - a->x));
+		s = s + loc;
 	}
-	return area;
-}//Penser a stocker les capacités (le nombre actuellement présent) des triangles et des vertices
+	return s;
+}

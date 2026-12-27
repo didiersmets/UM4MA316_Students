@@ -1,16 +1,7 @@
 #include <stdio.h>
 
 void insertion_sort(int *A, int n){
-	int i = 0;
-	
-	
-	while (i < n && A[i] <= A[i+1]){
-		i++;
-	}
-
-	
-
-	for(i; i<n-1; i++){
+	for(int i = 0; i<n-1; i++){
 		int j = i;
 		while (A[j+1] < A[j]){
                         int temp = A[j];

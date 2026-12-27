@@ -2,15 +2,12 @@
 #include <stdlib.h>
 
 void bubble_sort(int *adr,int nbr){
-	int temp = 0;
-	int i = 0;
-	int j = 0;
-	for(i = 0, nbr, i++){
-		for(j = 0, nbr, i++){
+	for(int i = 0; i< nbr-1; i++){
+		for(int j = 0; j < nbr-1-i; j++){
 			if ( *(adr+j) > *(adr+j+1)){
-				temp = *(adr+j);
-				*(adr+j) = *(adr+j+1)
-				*(adr+j+1) = temp
+				int temp = *(adr+j);
+				*(adr+j) = *(adr+j+1);
+				*(adr+j+1) = temp;
 			}	
 		}
 	}
