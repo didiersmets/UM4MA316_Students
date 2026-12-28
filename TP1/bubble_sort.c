@@ -13,4 +13,3 @@ void bubble_sort(int *adr,int nbr){
 	}
 
 }
-

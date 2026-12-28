@@ -1,8 +1,9 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include "TP2.h"
 
-int read_mesh2D(struct Mesh2D* m, const chhar* file){
+int read_mesh2D(struct Mesh2D* m, const char* file){
 	FILE* f = fopen(file,"r");
 	if (f == NULL) {
 		return -1;
@@ -59,16 +60,16 @@ int read_mesh2D(struct Mesh2D* m, const chhar* file){
 
 }
 
-int mesh2D_to_gnuplot(struct mesh2D* m, const char* file){
+int mesh2D_to_gnuplot(struct Mesh2D* m, const char* file){
 	
 	FILE* f = fopen(file,"w");
 
 	for (int i = 0; i < m->nt; i++){
 		struct Vertex a = m->vert[m->tri[i].trig[0]] , b = m->vert[m->tri[i].trig[1]], c = m->vert[m->tri[i].trig[2]];
-		fprint(f, "%lf %lf\n", a.x, a.y);
-		fprint(f, "%lf %lf\n", b.x, b.y);
-	       	fprint(f, "%lf %lf\n", c.x, c.y);
-                fprint(f, "%lf %lf\n\n", a.x, a.y);
+		fprintf(f, "%lf %lf\n", a.x, a.y);
+		fprintf(f, "%lf %lf\n", b.x, b.y);
+	       	fprintf(f, "%lf %lf\n", c.x, c.y);
+                fprintf(f, "%lf %lf\n\n", a.x, a.y);
 	}
 	fclose(f);
 
@@ -77,19 +78,20 @@ int mesh2D_to_gnuplot(struct mesh2D* m, const char* file){
 
 
 int write_mesh2D(struct Mesh2D* m, const char* file){
-	FILE* f = fopen(file, "w")
+	FILE* f = fopen(file, "w");
 	fprintf(f, "MeshVersionFormatted : 2\n");
 	fprintf(f,"Dimension : 2\n");
-	fprintf(f,"Vertices : %d", m->nt);
+	fprintf(f,"Vertices : %d\n", m->nv);
 	for (int i = 0; i < m->nv; i++){
 		fprintf(f,"%lf %lf\n", m->vert[i].x, m->vert[i].y);
 	}
-	fprint(f,"Triangles : %d\n",m->nt);
+	fprintf(f,"Triangles : %d\n",m->nt);
 	for (int i = 0; i < m->nt; i++){
-		fprint(f,"%d %d %d",m->tri[i].trig[0] +1, m->tri[i].trig[1]+1, m->tri[i].trig[2]+1);
-	fprint(f,"End);
+		fprintf(f,"%d %d %d\n",m->tri[i].trig[0] +1, m->tri[i].trig[1]+1, m->tri[i].trig[2]+1);
+	
 
 	}
-
+	fprintf(f,"End");
+	fclose(f);
 	return 0;
 }

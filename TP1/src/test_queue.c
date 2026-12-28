@@ -1,7 +1,9 @@
 #include "circular_buffer_queue.h"
 #include <stdlib.h>
+#include <stdio.h>
+
 int main(int argc,char* argv[]){
-	struct Queue* q = queue_init(sizeof(int),0);
+	struct Queue* q = queue_init(sizeof(int),1);
 	size_t max = 0;
 	for (int i = 0; i < atoi(argv[1]); i++){
 		int p = rand();
@@ -13,10 +15,11 @@ int main(int argc,char* argv[]){
 			queue_dequeue(q,&s);
 		}
 		
-		if (max < q_length(q)){
+		if (max < queue_length(q)){
 			max = q->length;
 		}
 	}
 	queue_dispose(q);
+	printf("%zu\n",max);
 	return max;
 }

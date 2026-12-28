@@ -14,22 +14,3 @@ void insertion_sort(int *A, int n){
                	}
 	}
 }
-            
-
-
-
-	
-	
-
-
-int main(){
-	
-	int tab[] = {6,11,23,54,7,89,4,2,8,45};
-        insertion_sort(tab,10);
-	int i;	
-	for(i = 0;i < 10;i++){
-		printf("%d ",tab[i]);
-	}
-	printf("\n");
-	return 0;
-}

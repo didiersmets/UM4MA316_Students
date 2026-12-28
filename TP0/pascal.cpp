@@ -1,14 +1,13 @@
 #include <iostream>
 #include <vector>
 
-int main()
+int main(int argc, char* argv[])
 {
 
-    int n {0};
+    int n = std::stoi(argv[1]);
 
     int count{0};
 
-    std::cin>> n;
     std::vector<int> tableau1(n,0);
     tableau1[0] = 1;
 

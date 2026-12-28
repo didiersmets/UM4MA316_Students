@@ -11,7 +11,7 @@ void Merge(int* T, int p, int q, int r,int* D){
 
 	for(int idxC = 0; idxC < sA + sB ;idxC++){
 
-		if ((idxB == sB+1)|| ((idxA < sA) && (T[p+idxA] <= T[q+idxB] ))){
+		if ((idxB > sB+1)|| ((idxA < sA) && (T[p+idxA] <= T[q+idxB] ))){
 			C[idxC] = T[p+idxA++];
 		}
 
@@ -20,7 +20,9 @@ void Merge(int* T, int p, int q, int r,int* D){
 		}
 	}
 	
-        memcpy(D+p,C,sizeof(int)*(r-q+1));	
+        memcpy(D+p,C,sizeof(int)*(r-p+1));	
+
+	free(C);
 }
 
 
@@ -38,4 +40,5 @@ void merge_sort(int *A, int N){
 	int* B = malloc(sizeof(int)*N);
 	memcpy(B,A,sizeof(int)*N);
 	merge_sort_recursive(B,0,N-1,A);
+	free(B);
 }
